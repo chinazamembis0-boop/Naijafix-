@@ -72,8 +72,7 @@ export const serviceCategories = [
     icon: '📦',
     description: 'Delivery services and personal errands',
     services: [
-      { id: 'dispatch-riders', name: 'Dispatch Riders', description: 'Motorcycle dispatch and delivery', category: 'Dispatch Riders' },
-      { id: 'package-delivery', name: 'Package Delivery', description: 'Package pickup and delivery', category: 'Package Delivery' },
+      { id: 'dispatch-riders', name: 'Dispatch Riders', description: 'Motorcycle dispatch, parcel pickup and delivery', category: 'Dispatch Riders' },
       { id: 'food-delivery', name: 'Food Delivery', description: 'Restaurant food delivery service', category: 'Food Delivery' },
       { id: 'grocery-delivery', name: 'Grocery Delivery', description: 'Grocery shopping and delivery', category: 'Grocery Delivery' },
       { id: 'document-delivery', name: 'Document Delivery', description: 'Document pickup and delivery', category: 'Document Delivery' },

@@ -7,15 +7,6 @@ import RiderRegistration, { RIDER_VEHICLE_LABEL } from './RiderRegistration.jsx'
 import { DashboardCard } from './DashboardUI.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import {
-  claimOkadaRide,
-  updateOkadaRideStatus,
-  fetchAvailableOkadaRides,
-  fetchRiderOkadaRides,
-  okadaStatusLabel,
-  okadaStatusIcon,
-  okadaRideReference,
-} from './OkadaData.js'
-import {
   claimDispatchBooking,
   updateDispatchBookingStatus,
   releaseDispatchBooking,
@@ -52,8 +43,6 @@ function RiderDashboard({ user, onBack, onLogin, onSignup, onLogout, onChatDispa
   const [deliveries, setDeliveries] = useState([])
   const [activeTab, setActiveTab] = useState('available')
   const [dispatchBookings, setDispatchBookings] = useState([])
-  const [okadaRides, setOkadaRides] = useState([])
-  const [okadaActiveTab, setOkadaActiveTab] = useState('available')
   const [dispatchActiveTab, setDispatchActiveTab] = useState('available')
   const [busyOrderId, setBusyOrderId] = useState(null)
   const [busyBookingId, setBusyBookingId] = useState(null)
@@ -271,32 +260,6 @@ function RiderDashboard({ user, onBack, onLogin, onSignup, onLogout, onChatDispa
     )
     setActiveTab('my-deliveries')
   }
-
-  useEffect(() => {
-    const loadOkada = async () => {
-      if (!rider?.id || !isApproved || !rider.accepts_okada) {
-        setOkadaRides([])
-        return
-      }
-      try {
-        const [available, mine] = await Promise.all([
-          fetchAvailableOkadaRides(),
-          fetchRiderOkadaRides(rider.id),
-        ])
-        setOkadaRides([...available, ...mine])
-      } catch (error) {
-        console.error('Failed to load okada rides:', error)
-      }
-    }
-    loadOkada()
-    const channel = supabase
-      .channel(`rider-okada:${rider?.id ?? 'none'}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'okada_rides' }, () => loadOkada())
-      .subscribe()
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [rider, isApproved])
 
   const toggleAvailability = async () => {
     if (!rider) return
@@ -615,132 +578,6 @@ if (loading) {
           }
           onCancel={() => setDispatchCancelConfirm(null)}
         />
-
-        <div className="nf-section-divider">
-          <span>Okada Passenger Rides</span>
-        </div>
-
-        <div className="nf-order-tabs nf-okada-tabs">
-          <button
-            className={`nf-order-tab ${okadaActiveTab === 'available' ? 'nf-order-tab--active' : ''}`}
-            onClick={() => setOkadaActiveTab('available')}
-          >
-            Available Okada ({okadaRides.filter((r) => !r.rider_id).length})
-          </button>
-          <button
-            className={`nf-order-tab ${okadaActiveTab === 'mine' ? 'nf-order-tab--active' : ''}`}
-            onClick={() => setOkadaActiveTab('mine')}
-          >
-            My Okada Rides ({okadaRides.filter((r) => r.rider_id === rider.id).length})
-          </button>
-        </div>
-
-        {okadaRides.length === 0 ? (
-          <div className="empty-box">
-            <span>🏍️</span>
-            <h4>No Okada rides</h4>
-            <p>No passenger rides available right now.</p>
-          </div>
-        ) : (
-          <div className="nf-order-list">
-            {okadaRides
-              .filter((r) =>
-                okadaActiveTab === 'available' ? !r.rider_id : r.rider_id === rider.id
-              )
-              .map((ride) => (
-                <div key={ride.id} className="nf-order-card">
-                  <div className="nf-order-card-header">
-                    <h4>{okadaRideReference(ride.id)}</h4>
-                    <span className={`nf-order-status nf-order-status--${ride.status}`}>
-                      {okadaStatusIcon(ride.status)} {okadaStatusLabel(ride.status)}
-                    </span>
-                  </div>
-                  <p className="nf-order-address">📍 {ride.pickup_address} → 🎯 {ride.destination_address}</p>
-                  <p style={{ fontSize: 12, color: 'var(--nf-text-muted)' }}>
-                    Passenger: {ride.passenger_name} ({ride.passenger_phone})
-                  </p>
-                  <p style={{ fontSize: 12, color: 'var(--nf-text-muted)' }}>
-                    Fare estimate: {formatNaira(ride.fare_estimate)}
-                  </p>
-                  {!ride.rider_id && (
-                    <button
-                      className="dash-btn dash-btn-primary dash-btn-full"
-                      onClick={async () => {
-                        const result = await claimOkadaRide(ride.id)
-                        if (result.success) {
-                          setOkadaRides((current) =>
-                            current.map((r) => (r.id === ride.id ? result.ride : r))
-                          )
-                        }
-                      }}
-                    >
-                      Accept Okada Ride
-                    </button>
-                  )}
-                  {ride.rider_id === rider.id && ride.status === 'accepted' && (
-                    <button
-                      className="dash-btn dash-btn-primary dash-btn-full"
-                      onClick={async () => {
-                        const result = await updateOkadaRideStatus(ride.id, 'arriving')
-                        if (result.success) {
-                          setOkadaRides((current) =>
-                            current.map((r) => (r.id === ride.id ? result.ride : r))
-                          )
-                        }
-                      }}
-                    >
-                      Mark Arriving
-                    </button>
-                  )}
-                  {ride.rider_id === rider.id && ride.status === 'arriving' && (
-                    <button
-                      className="dash-btn dash-btn-primary dash-btn-full"
-                      onClick={async () => {
-                        const result = await updateOkadaRideStatus(ride.id, 'picked_up')
-                        if (result.success) {
-                          setOkadaRides((current) =>
-                            current.map((r) => (r.id === ride.id ? result.ride : r))
-                          )
-                        }
-                      }}
-                    >
-                      Mark Picked Up
-                    </button>
-                  )}
-                  {ride.rider_id === rider.id && ride.status === 'picked_up' && (
-                    <button
-                      className="dash-btn dash-btn-primary dash-btn-full"
-                      onClick={async () => {
-                        const result = await updateOkadaRideStatus(ride.id, 'in_progress')
-                        if (result.success) {
-                          setOkadaRides((current) =>
-                            current.map((r) => (r.id === ride.id ? result.ride : r))
-                          )
-                        }
-                      }}
-                    >
-                      Start Ride
-                    </button>
-                  )}
-                  {ride.rider_id === rider.id && ride.status === 'in_progress' && (
-                    <button
-                      className="dash-btn dash-btn-primary dash-btn-full"
-                      onClick={async () => {
-                        const result = await updateOkadaRideStatus(ride.id, 'completed', Number(ride.fare_estimate))
-                        if (result.success) {
-                          setOkadaRides((current) =>
-                            current.map((r) => (r.id === ride.id ? result.ride : r))
-                          )
-                        }
-                      }}
-                    >
-                      Complete Ride
-                    </button>
-                  )}
-                </div>
-              ))}
-          </div>
-        )}
 
         {displayDeliveries.length === 0 ? (
           <div className="empty-box">

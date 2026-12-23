@@ -41,7 +41,6 @@ const RiderDashboard = lazy(() => import('./components/RiderDashboard.jsx'))
 const ShareableProvider = lazy(() => import('./components/ShareableProvider.jsx'))
 const RestaurantSignup = lazy(() => import('./components/RestaurantSignup.jsx'))
 const DispatchBooking = lazy(() => import('./components/DispatchBooking.jsx'))
-const OkadaBooking = lazy(() => import('./components/OkadaBooking.jsx'))
 const ImageAdCarousel = lazy(() => import('./components/ImageAdCarousel.jsx'))
 const DispatchBookingHistory = lazy(() => import('./components/DispatchBookingHistory.jsx'))
 const DispatchOrderStatus = lazy(() => import('./components/DispatchOrderStatus.jsx'))
@@ -922,13 +921,11 @@ function Home({
   onLogin,
   onSignup,
   onProviderSignup,
-  onRiderSignup,
   onRestaurantSignup,
   onService,
   onViewAllServices,
   onFood,
   onDispatch,
-  onOkada,
   setPage,
 }) {
   const [search, setSearch] = useState('')
@@ -985,22 +982,7 @@ function Home({
               >
                 I'm a service provider
               </button>
-
-              {onRiderSignup && (
-                <button
-                  className="secondary-button"
-                  onClick={onRiderSignup}
-                >
-                  Become an Okada Rider
-                </button>
-              )}
             </div>
-
-            {onRiderSignup && (
-              <p className="hero-rider-note">
-                Join Ewizzy as an Okada rider.
-              </p>
-            )}
 
             <div className="home-search">
               <span>🔍</span>
@@ -1048,21 +1030,6 @@ function Home({
         )}
 
 
-
-        {onOkada && (
-          <section className="section nf-home-food-section">
-            <button className="nf-home-food-banner" onClick={onOkada}>
-              <div className="nf-home-food-banner-content">
-                <span className="nf-home-food-icon">🏍️</span>
-                <div>
-                  <h3>Book an Okada Ride</h3>
-                  <p>Ride with an Ewizzy motorcycle passenger service</p>
-                </div>
-                <span className="nf-home-food-arrow">→</span>
-              </div>
-            </button>
-          </section>
-        )}
 
         <section className="section">
           <div className="section-heading">
@@ -1582,7 +1549,7 @@ function Login({ onBack, onSignup, onDashboard, setPage }) {
   )
 }
 
-function Signup({ onBack, onLogin, initialRole = 'customer' }) {
+function Signup({ onBack, onLogin, onDispatchRiderSignup, initialRole = 'customer' }) {
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -1675,6 +1642,10 @@ const ok = await finishSignup(
 
         if (ok) {
           alert('Welcome to Ewizzy!')
+          if (form.role === 'provider' && form.category === 'Dispatch Riders') {
+            onDispatchRiderSignup?.()
+            return
+          }
           onLogin()
         }
     } catch (error) {
@@ -1808,11 +1779,13 @@ const ok = await finishSignup(
       }
     }
 
-    // A rider account is created by the Okada registration form on the
-    // rider dashboard, not here. Sign-up only establishes the auth user
-    // and the profile role; the rider row, the motorcycle vehicle type and
-    // the verification status are all written by
-    // submit_rider_verification() so they cannot be set from the browser.
+    // A rider account is created by the rider verification form
+    // (RiderRegistration / submit_rider_verification), not here. Sign-up
+    // only establishes the auth user and the profile role; the rider row,
+    // the motorcycle vehicle type and the verification status are all
+    // written by submit_rider_verification() so they cannot be set from
+    // the browser. Providers who select the Dispatch Riders service are
+    // routed into this same verification flow.
 
     const appUser = buildAppUser(profile, null, {
       userId,
@@ -1873,6 +1846,10 @@ const ok = await finishSignup(
 
     if (ok) {
       alert('Welcome to Ewizzy!')
+      if (form.role === 'provider' && form.category === 'Dispatch Riders') {
+        onDispatchRiderSignup?.()
+        return
+      }
       onLogin()
     }
   }
@@ -1936,7 +1913,6 @@ const ok = await finishSignup(
         >
           <option value="customer">Customer</option>
           <option value="provider">Service Provider</option>
-          <option value="rider">Delivery Rider</option>
         </select>
 
         {form.role === 'provider' && (
@@ -2069,8 +2045,6 @@ function Dashboard({
   onConversations,
   onFavorites,
   onRewards,
-  onOkada,
-  onOkadaHistory,
   onFood,
   onReviewBooking,
   onLogout,
@@ -2503,16 +2477,6 @@ function Dashboard({
             {onFavorites && (
               <button className="dash-btn dash-btn-outline dash-btn-full" onClick={onFavorites}>
                 ❤️ Saved providers
-              </button>
-            )}
-            {onOkada && (
-              <button className="dash-btn dash-btn-outline dash-btn-full" onClick={onOkada}>
-                🏍️ Book an Okada Ride
-              </button>
-            )}
-            {onOkadaHistory && (
-              <button className="dash-btn dash-btn-outline dash-btn-full" onClick={onOkadaHistory}>
-                🏍️ My Okada Rides
               </button>
             )}
             {onFood && (
@@ -5737,9 +5701,9 @@ function ProviderDashboard({
   onProfile,
   onLogout,
   onFindService,
-  onOkada,
-  onOkadaHistory,
   onFood,
+  riderApproved,
+  onRiderDashboard,
 }) {
   const [bookings, setBookings] = useState([])
   const [providerProfile, setProviderProfile] = useState(null)
@@ -7004,22 +6968,17 @@ function ProviderDashboard({
                  <button className="dash-btn dash-btn-primary dash-btn-full" onClick={onFindService}>
                    🔍 Find a Service
                  </button>
-                 {onOkada && (
-                   <button className="dash-btn dash-btn-outline dash-btn-full" onClick={onOkada} style={{ marginTop: 8 }}>
-                     🏍️ Book an Okada Ride
-                   </button>
-                 )}
-                 {onOkadaHistory && (
-                   <button className="dash-btn dash-btn-outline dash-btn-full" onClick={onOkadaHistory} style={{ marginTop: 8 }}>
-                     🏍️ My Okada Rides
-                   </button>
-                 )}
-                 {onFood && (
+{onFood && (
                    <button className="dash-btn dash-btn-outline dash-btn-full" onClick={onFood} style={{ marginTop: 8 }}>
                      🍽️ Food & Restaurants
                    </button>
-                 )}
-              </div>
+                  )}
+                  {riderApproved && (
+                    <button className="dash-btn dash-btn-outline dash-btn-full" onClick={onRiderDashboard} style={{ marginTop: 8 }}>
+                      🏍️ Rider
+                    </button>
+                  )}
+                </div>
             </DashboardCard>
 
             {reputation && (
@@ -10598,12 +10557,53 @@ function App() {
   const [foodRestaurant, setFoodRestaurant] = useState(null)
   const [foodPlacedOrderId, setFoodPlacedOrderId] = useState(null)
   const [dispatchBookingId, setDispatchBookingId] = useState(null)
-  const [okadaRideId, setOkadaRideId] = useState(null)
-  const [okadaBackPage, setOkadaBackPage] = useState('home')
-  const [okadaHistoryBackPage, setOkadaHistoryBackPage] = useState('home')
-  const [foodBackPage, setFoodBackPage] = useState('home')
-  const [marketplaceBackPage, setMarketplaceBackPage] = useState('home')
-  const [selectedServiceCategory, setSelectedServiceCategory] = useState('')
+const [foodBackPage, setFoodBackPage] = useState('home')
+const [marketplaceBackPage, setMarketplaceBackPage] = useState('home')
+const [selectedServiceCategory, setSelectedServiceCategory] = useState('')
+
+// Rider-access tracking for providers who signed up via the Dispatch Riders
+// service. Such providers stay on the 'provider' role but, after their rider
+// verification is approved, gain access to the rider dashboard too.
+const [riderOnboarding, setRiderOnboarding] = useState(false)
+const [riderApproved, setRiderApproved] = useState(false)
+const [riderHasRow, setRiderHasRow] = useState(false)
+
+const loadRiderAccess = useCallback(async (userId) => {
+  if (!userId) {
+    setRiderApproved(false)
+    setRiderHasRow(false)
+    return
+  }
+  const { data: rider } = await supabase
+    .from('riders')
+    .select('id')
+    .eq('user_id', userId)
+    .maybeSingle()
+  setRiderHasRow(!!rider)
+  if (!rider) {
+    setRiderApproved(false)
+    return
+  }
+  const { data: ver } = await supabase
+    .from('rider_verifications')
+    .select('status')
+    .eq('rider_user_id', userId)
+    .maybeSingle()
+  setRiderApproved(ver?.status === 'approved')
+}, [])
+
+const canRiderDashboard =
+  user?.role === 'rider' ||
+  (user?.role === 'provider' && (riderOnboarding || riderHasRow || riderApproved))
+
+useEffect(() => {
+  if (user?.user_id) {
+    loadRiderAccess(user.user_id)
+  } else {
+    setRiderApproved(false)
+    setRiderHasRow(false)
+  }
+}, [user, loadRiderAccess])
 
   const openVerifiedDashboard = async () => {
     const {
@@ -11134,6 +11134,8 @@ const targetPage =
     ? page
     : page === 'admin-dashboard' && user?.role !== 'admin'
     ? 'home'
+    : page === 'rider-dashboard' && canRiderDashboard
+    ? 'rider-dashboard'
     : page === 'dashboard' || page === 'provider-dashboard' || page === 'rider-dashboard' || page === 'restaurant-dashboard'
     ? dashboardPageByRole
     : page
@@ -11184,6 +11186,10 @@ const targetPage =
         onBack={() => setPage('home')}
         onLogin={() => {
           void openVerifiedDashboard()
+        }}
+        onDispatchRiderSignup={() => {
+          setRiderOnboarding(true)
+          void openVerifiedDashboard().then(() => setPage('rider-dashboard'))
         }}
       />
     )
@@ -11237,9 +11243,9 @@ const targetPage =
            setMarketplaceBackPage('provider-dashboard')
            setPage('all-services')
          }}
-         onOkada={() => { setOkadaBackPage('provider-dashboard'); setPage('okada') }}
-         onOkadaHistory={() => { setOkadaHistoryBackPage('provider-dashboard'); setPage('okada-history') }}
-         onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
+onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
+        riderApproved={riderApproved}
+        onRiderDashboard={() => setPage('rider-dashboard')}
       />
     )
   }
@@ -11280,8 +11286,6 @@ const targetPage =
           setPage('favorites')
         }
          onRewards={() => setPage('rewards')}
-         onOkada={() => { setOkadaBackPage('dashboard'); setPage('okada') }}
-         onOkadaHistory={() => { setOkadaHistoryBackPage('dashboard'); setPage('okada-history') }}
          onFood={() => { setFoodBackPage('dashboard'); setPage('food') }}
         onReviewBooking={(booking) => {
           setReviewBookingId(booking.id)
@@ -11676,35 +11680,6 @@ const targetPage =
     )
   }
 
-  if (effectivePage === 'okada') {
-    return (
-      <Suspense fallback={<LoadingState text="Loading Okada booking..." />}>
-        <OkadaBooking
-          user={user}
-          onBack={() => setPage(okadaBackPage)}
-          onRideCreated={(ride) => {
-            setOkadaRideId(ride?.id ?? null)
-            setOkadaHistoryBackPage(okadaBackPage)
-            setPage('okada-history')
-          }}
-          onViewRides={() => setPage('okada-history')}
-        />
-      </Suspense>
-    )
-  }
-
-  if (effectivePage === 'okada-history') {
-    return (
-      <Suspense fallback={<LoadingState text="Loading Okada rides..." />}>
-        <OkadaHistory
-          user={user}
-          onBack={() => setPage(okadaHistoryBackPage)}
-          onBookOkada={() => setPage('okada')}
-        />
-      </Suspense>
-    )
-  }
-
   if (effectivePage === 'restaurant-dashboard') {
     return (
       <Suspense fallback={<LoadingState text="Loading restaurant dashboard..." />}>
@@ -11724,7 +11699,7 @@ const targetPage =
           user={user}
           onBack={() => setPage('home')}
           onLogin={() => setPage('login')}
-          onSignup={() => setPage('rider-signup')}
+          onSignup={() => setPage('provider-signup')}
           onLogout={() => setPage('login')}
           onChatDispatch={async (dispatchBookingId) => {
             const conversation = await getOrCreateConversation(null, null, null, null, dispatchBookingId)
@@ -11811,9 +11786,6 @@ const targetPage =
       onProviderSignup={() =>
         setPage('provider-signup')
       }
-      onRiderSignup={() =>
-        setPage('rider-signup')
-      }
       onRestaurantSignup={() =>
         setPage('restaurant-signup')
       }
@@ -11825,7 +11797,6 @@ const targetPage =
       onFood={() => setPage('food')}
       setPage={setPage}
       onDispatch={() => setPage('dispatch')}
-      onOkada={() => setPage('okada')}
       user={user}
     />
   )

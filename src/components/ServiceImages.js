@@ -71,7 +71,6 @@
   'nail-technician',
   'nanny-childcare',
   'network-installation',
-  'package-delivery',
   'painting',
   'panel-beating',
   'pet-grooming',
