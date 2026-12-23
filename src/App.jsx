@@ -4257,7 +4257,7 @@ function Bookings({ user, onBack, onChat, onRebook, dbProviders, onReviewBooking
     }
   }
 
-  const handlePayment = useCallback(async (booking) => {
+  const handlePayment = useCallback(async (booking, provider = 'paystack') => {
     if (!booking?.id) return
     try {
       const { data: paymentData, error: paymentError } = await supabase.rpc('create_payment_for_booking', { p_booking_id: booking.id })
@@ -4274,15 +4274,40 @@ function Bookings({ user, onBack, onChat, onRebook, dbProviders, onReviewBooking
         if (initiateError) throw initiateError
       }
 
-      const { data: paystackData, error: paystackError } = await supabase.functions.invoke('paystack-init', {
-        body: { booking_id: booking.id, idempotency_key: idempotencyKey },
-      })
-      if (paystackError) throw paystackError
-      if (paystackData.authorization_url) {
-        window.location.href = paystackData.authorization_url
+      if (provider === 'nomba') {
+        const { data: nombaData, error: nombaError } = await supabase.functions.invoke('nomba-init', {
+          body: { booking_id: booking.id, idempotency_key: idempotencyKey },
+        })
+        if (nombaError) throw nombaError
+        if (nombaData.checkout_link) {
+          window.location.href = nombaData.checkout_link
+        } else {
+          throw new Error(nombaData?.error || 'Nomba checkout initialization failed')
+        }
+      } else {
+        const { data: paystackData, error: paystackError } = await supabase.functions.invoke('paystack-init', {
+          body: { booking_id: booking.id, idempotency_key: idempotencyKey },
+        })
+        if (paystackError) throw paystackError
+        if (paystackData.authorization_url) {
+          window.location.href = paystackData.authorization_url
+        } else {
+          throw new Error(paystackData?.error || 'Paystack initialization failed')
+        }
       }
     } catch (err) {
-      alert('Payment failed: ' + (err.message || 'Unknown error'))
+      let message = err?.message || 'Unknown error'
+      const status = err?.context?.status
+      if (err?.context && typeof err.context.json === 'function') {
+        try {
+          const body = await err.context.json()
+          const parts = [body?.error, body?.detail].filter(Boolean)
+          if (parts.length) message = parts.join(' — ')
+        } catch (e) {
+          // fall back to err.message
+        }
+      }
+      alert('Payment failed: ' + (status ? `[${status}] ` : '') + message)
     }
   }, [])
 
@@ -4392,13 +4417,22 @@ function Bookings({ user, onBack, onChat, onRebook, dbProviders, onReviewBooking
                   )}
 
                 {String(booking.status || '').toLowerCase() === 'accepted' && booking.total_price && (
-                  <button
-                    className="dash-btn dash-btn-primary dash-btn-full"
-                    onClick={() => handlePayment(booking)}
-                    style={{ marginTop: 8 }}
-                  >
-                    💳 Pay ₦{booking.total_price}
-                  </button>
+                  <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      className="dash-btn dash-btn-primary"
+                      onClick={() => handlePayment(booking, 'paystack')}
+                      style={{ flex: '1 1 auto' }}
+                    >
+                      💳 Pay ₦{booking.total_price}
+                    </button>
+                    <button
+                      className="dash-btn dash-btn-outline"
+                      onClick={() => handlePayment(booking, 'nomba')}
+                      style={{ flex: '1 1 auto' }}
+                    >
+                      💳 Pay with Nomba
+                    </button>
+                  </div>
                 )}
 
                 {onChat && (
@@ -4807,9 +4841,17 @@ function PaymentReturn({ onBack, setPage }) {
 
       const params = new URLSearchParams(hash.split('?')[1] || '')
       const bookingIdParam = params.get('booking_id')
+      const paymentIdParam = params.get('payment_id')
       const reference = params.get('reference')
+      const provider = params.get('provider') || 'paystack'
 
-      if (!bookingIdParam || !reference) {
+      if (provider === 'nomba') {
+        if (!bookingIdParam && !paymentIdParam) {
+          setStatus('failed')
+          setMessage('Missing booking ID or payment ID')
+          return
+        }
+      } else if (!bookingIdParam || !reference) {
         setStatus('failed')
         setMessage('Missing booking ID or reference')
         return
@@ -4820,13 +4862,28 @@ function PaymentReturn({ onBack, setPage }) {
       setMessage('Verifying payment...')
 
       try {
-        const { data, error } = await supabase.functions.invoke('paystack-verify', {
-          body: { reference }
+        let verifyFn
+        let verifyBody
+        if (provider === 'nomba') {
+          verifyFn = 'nomba-verify'
+          verifyBody = {}
+          if (bookingIdParam) verifyBody.booking_id = bookingIdParam
+          if (paymentIdParam) verifyBody.payment_id = paymentIdParam
+        } else {
+          verifyFn = 'paystack-verify'
+          verifyBody = { reference }
+        }
+
+        const { data, error } = await supabase.functions.invoke(verifyFn, {
+          body: verifyBody,
         })
 
         if (error) throw error
 
-        if (data?.ok && data?.authorized) {
+        if (data?.pending) {
+          setStatus('processing')
+          setMessage('Payment is still processing with Nomba. It has not been confirmed yet. Please check your bookings or retry shortly.')
+        } else if (data?.ok && data?.authorized) {
           setStatus('success')
           setMessage('Payment successful! Your booking is now confirmed.')
         } else if (data?.ok && !data?.authorized) {
@@ -4869,6 +4926,14 @@ function PaymentReturn({ onBack, setPage }) {
               <span>🔄</span>
               <h4>Verifying payment...</h4>
               <p>Checking with payment provider.</p>
+            </div>
+          )}
+
+          {status === 'processing' && (
+            <div className="empty-box large-empty">
+              <span>⏳</span>
+              <h4>Payment still processing...</h4>
+              <p>We have not confirmed this payment yet. Please check your bookings or try again shortly.</p>
             </div>
           )}
 
