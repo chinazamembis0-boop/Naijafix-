@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { cancelFoodOrder, fetchFoodOrder } from './FoodData.js'
+import { cancelFoodOrder, fetchFoodOrder, verifyFoodOrderPayment } from './FoodData.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import {
   FOOD_ORDER_STATUS_SEQUENCE,
@@ -58,6 +58,15 @@ function FoodOrderStatus({ orderId, user, onBack, onBrowseFood, onViewOrders }) 
   const [cancelling, setCancelling] = useState(false)
   const [cancelError, setCancelError] = useState('')
   const [cancelled, setCancelled] = useState(false)
+
+  useEffect(() => {
+    if (!orderId) return
+    verifyFoodOrderPayment(orderId).then(() => {
+      fetchFoodOrder(orderId, user?.user_id).then((data) => {
+        if (data) setOrder(data)
+      })
+    })
+  }, [orderId, user?.user_id])
 
   useEffect(() => {
     let cancelled = false
@@ -196,13 +205,25 @@ function FoodOrderStatus({ orderId, user, onBack, onBrowseFood, onViewOrders }) 
               <OrderTimeline status={status} />
             </div>
 
-            <div className="nf-payment-notice">
-              <strong>Payment not collected online</strong>
-              <p>
-                Ewizzy does not process online payments for food orders. Pay {formatNaira(order.total)}{' '}
-                to the restaurant on delivery.
-              </p>
-            </div>
+          <div className="nf-payment-notice">
+            <strong>Payment status: {order?.payment_status || 'pending'}</strong>
+            <p>
+              {order?.payment_status === 'paid'
+                ? 'Payment confirmed by Nomba.'
+                : 'Payment is not confirmed yet. You can retry payment safely.'}
+            </p>
+            {order?.payment_status !== 'paid' && (
+              <button
+                className="primary-full"
+                onClick={async () => {
+                  const result = await (await import('./FoodData.js')).initFoodOrderPayment(order.id)
+                  if (result.success) window.location.href = result.checkoutLink
+                }}
+              >
+                Retry Payment
+              </button>
+            )}
+          </div>
 
             {cancellable && (
               <button className="nf-cancel-order-btn" onClick={() => setConfirmOpen(true)}>

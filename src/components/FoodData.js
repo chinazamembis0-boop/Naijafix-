@@ -1055,4 +1055,22 @@ export async function updateFoodOrderStatus(orderId, newStatus) {
   }
 }
 
-export default mockRestaurants
+export async function initFoodOrderPayment(foodOrderId) {
+  if (!foodOrderId) return { success: false, error: 'Missing food order reference.' }
+  const idempotencyKey = crypto.randomUUID()
+  const { data, error } = await supabase.functions.invoke('nomba-init', {
+    body: { food_order_id: foodOrderId, idempotency_key: idempotencyKey },
+  })
+  if (error) return { success: false, error: error.message || 'Payment initialization failed.' }
+  if (!data?.checkout_link) return { success: false, error: data?.error || 'Payment initialization failed.' }
+  return { success: true, checkoutLink: data.checkout_link, paymentId: data.payment_id, status: data.status }
+}
+
+export async function verifyFoodOrderPayment(foodOrderId) {
+  if (!foodOrderId) return { success: false, error: 'Missing food order reference.' }
+  const { data, error } = await supabase.functions.invoke('nomba-verify', {
+    body: { food_order_id: foodOrderId },
+  })
+  if (error) return { success: false, error: error.message || 'Payment verification failed.' }
+  return { success: true, status: data?.status, authorized: data?.authorized, paymentId: data?.payment_id }
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { createFoodOrder } from './FoodData.js'
+import { createFoodOrder, initFoodOrderPayment } from './FoodData.js'
 import { formatNaira } from './foodUtils.js'
 import { Logo } from './Logo.jsx'
 
@@ -68,15 +68,14 @@ function FoodCheckout({ cart = [], restaurant, deliveryFee = 0, user, customerLo
     setPlacing(false)
 
     if (result.success) {
-      // The totals handed back come from the database, not from the cart,
-      // so any price change between browsing and checkout is reflected
-      // truthfully on the confirmation screen.
-      onPlaced?.({
-        order: result.order,
-        restaurant,
-        address: address.trim(),
-        total: Number(result.order?.total) || total,
-      })
+      const paymentResult = await initFoodOrderPayment(result.order.id)
+      if (!paymentResult.success) {
+        setError(paymentResult.error || 'Could not start payment. Please try again.')
+        setPlacing(false)
+        return
+      }
+      window.location.href = paymentResult.checkoutLink
+      return
     } else {
       setError(result.error || 'Could not place your order. Please try again.')
     }
