@@ -1072,11 +1072,13 @@ export async function initFoodOrderPayment(foodOrderId) {
       }
       const stage = body?.stage
       const detail = body?.detail
+      const serviceRoleClaim = body?.service_role_claim
       const code = body?.error || error.message || 'Payment initialization failed.'
       const message = detail ? `${code}: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : code
+      const fullMessage = serviceRoleClaim ? `${message} (service_role_claim: ${serviceRoleClaim})` : message
       return {
         success: false,
-        error: stage ? `${message} (stage: ${stage})` : message,
+        error: stage ? `${fullMessage} (stage: ${stage})` : fullMessage,
         stage,
       }
     }
