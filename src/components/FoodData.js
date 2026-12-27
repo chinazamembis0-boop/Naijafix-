@@ -1061,32 +1061,36 @@ export async function initFoodOrderPayment(foodOrderId) {
   const { data, error } = await supabase.functions.invoke('nomba-init', {
     body: { food_order_id: foodOrderId, idempotency_key: idempotencyKey },
   })
-  if (error) {
-    let body = null
-    try {
-      if (error.context && typeof error.context.json === 'function') {
-        body = await error.context.json()
+    if (error) {
+      let body = null
+      try {
+        if (error.context && typeof error.context.json === 'function') {
+          body = await error.context.json()
+        }
+      } catch {
+        body = null
       }
-    } catch {
-      body = null
+      const stage = body?.stage
+      const detail = body?.detail
+      const code = body?.error || error.message || 'Payment initialization failed.'
+      const message = detail ? `${code}: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : code
+      return {
+        success: false,
+        error: stage ? `${message} (stage: ${stage})` : message,
+        stage,
+      }
     }
-    const stage = body?.stage
-    const code = body?.error || error.message || 'Payment initialization failed.'
-    return {
-      success: false,
-      error: stage ? `${code} (stage: ${stage})` : code,
-      stage,
+    if (!data?.checkout_link) {
+      const stage = data?.stage
+      const detail = data?.detail
+      const code = data?.error || 'Payment initialization failed.'
+      const message = detail ? `${code}: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : code
+      return {
+        success: false,
+        error: stage ? `${message} (stage: ${stage})` : message,
+        stage,
+      }
     }
-  }
-  if (!data?.checkout_link) {
-    const stage = data?.stage
-    const code = data?.error || 'Payment initialization failed.'
-    return {
-      success: false,
-      error: stage ? `${code} (stage: ${stage})` : code,
-      stage,
-    }
-  }
   return { success: true, checkoutLink: data.checkout_link, paymentId: data.payment_id, status: data.status }
 }
 
