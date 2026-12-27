@@ -26,6 +26,7 @@ import {
   BottomNav,
 } from './components/DashboardUI.jsx'
 import { getServiceImage } from './components/ServiceImages.js'
+import { PaymentSummary } from './components/PaymentSummary.jsx'
 import { getCategoryIllustration } from './components/CategoryImages.js'
 import { AdPlacement } from './components/AdBanner.jsx'
 import { allServices, serviceCategories } from './components/ServicesData.js'
@@ -4078,8 +4079,74 @@ function Bookings({ user, onBack, onChat, onRebook, dbProviders, onReviewBooking
   const [bookings, setBookings] =
     useState([])
 
+  const [payments, setPayments] =
+    useState([])
+
+  const [payouts, setPayouts] =
+    useState([])
+
+  const [paymentView, setPaymentView] =
+    useState('bookings')
+
+  const [paymentLoading, setPaymentLoading] =
+    useState(false)
+
+  const [payoutBusy, setPayoutBusy] =
+    useState(null)
+
   const [loading, setLoading] =
     useState(true)
+
+  const refreshPayments = useCallback(async () => {
+    if (!user?.user_id) {
+      setPayments([])
+      setPayouts([])
+      return
+    }
+
+    setPaymentLoading(true)
+
+    const { data: paymentData, error: paymentError } = await supabase
+      .from('payments')
+      .select('*')
+      .eq('customer_user_id', user.user_id)
+      .order('created_at', {
+        ascending: false,
+      })
+
+    if (paymentError) {
+      console.error('Failed to load payments:', paymentError)
+      setPayments([])
+      setPayouts([])
+      setPaymentLoading(false)
+      return
+    }
+
+    setPayments(paymentData || [])
+
+    const paymentIds = (paymentData || []).map((payment) => payment.id)
+    let payoutData = []
+
+    if (paymentIds.length > 0) {
+      const { data: payoutResult, error: payoutError } = await supabase
+        .from('provider_payouts')
+        .select('*')
+        .in('payment_id', paymentIds)
+
+      if (payoutError) {
+        console.error('Failed to load provider payouts:', payoutError)
+      } else {
+        payoutData = payoutResult || []
+      }
+    }
+
+    setPayouts(payoutData)
+    setPaymentLoading(false)
+  }, [user?.user_id])
+
+  useEffect(() => {
+    refreshPayments()
+  }, [refreshPayments])
 
   useEffect(() => {
     const loadBookings = async () => {
@@ -4159,6 +4226,37 @@ function Bookings({ user, onBack, onChat, onRebook, dbProviders, onReviewBooking
           : b
       )
     )
+
+    // The customer has now authorized the release. Process the payout immediately
+    // (and re-enqueue if the customer returned to this page after a completion
+    // that was already recorded but not yet processed).
+    const payoutResponse = await supabase.functions
+      .invoke('provider-payout', {
+        body: { booking_id: booking.id, mode: 'process' },
+      })
+      .catch((payoutError) => {
+        console.error('Payout processing failed:', payoutError)
+        return { data: null, error: payoutError }
+      })
+
+    await refreshPayments()
+
+    const payoutStatus = String(payoutResponse?.data?.status || '').toLowerCase()
+    if (payoutResponse?.error) {
+      alert(
+        'Completion confirmed, but the payout could not be started yet. It will continue through reconciliation.'
+      )
+    } else if (payoutStatus === 'succeeded') {
+      alert('Completion confirmed and the provider payout was completed.')
+    } else if (payoutStatus === 'failed') {
+      alert(
+        'Completion confirmed, but the provider payout failed. Please contact support.'
+      )
+    } else {
+      alert(
+        'Completion confirmed. The payout is pending review/processing and will be released shortly.'
+      )
+    }
   }
 
   const acceptProposedTime = async (booking) => {
@@ -4221,6 +4319,29 @@ function Bookings({ user, onBack, onChat, onRebook, dbProviders, onReviewBooking
     }
   }
 
+  const handleRetryPayout = async (payout) => {
+    if (!payout?.id) return
+    setPayoutBusy(payout.id)
+    try {
+      const { data, error } = await supabase.functions.invoke('provider-payout', {
+        body: { payout_id: payout.id, mode: 'process' },
+      })
+      if (error) throw error
+      if (data?.status === 'failed') {
+        alert('Payout failed: ' + (data.failure_reason || 'Please contact support.'))
+      } else if (data?.status === 'processing') {
+        alert('Payout is still processing. Please refresh shortly.')
+      } else {
+        alert('Payout initiated.')
+      }
+      await refreshPayments()
+    } catch (err) {
+      alert('Could not retry payout: ' + (err.message || 'Unknown error'))
+    } finally {
+      setPayoutBusy(null)
+    }
+  }
+
   const handlePayment = useCallback(async (booking, provider = 'paystack') => {
     if (!booking?.id) return
     try {
@@ -4228,8 +4349,29 @@ function Bookings({ user, onBack, onChat, onRebook, dbProviders, onReviewBooking
       if (paymentError) throw paymentError
       if (!paymentData?.id) throw new Error('No payment returned')
 
+      const hasProviderReference = Boolean(
+        paymentData.paystack_reference || paymentData.nomba_reference
+      )
+
+      if (['authorized', 'captured', 'released'].includes(paymentData.status)) {
+        alert('This booking has already been paid.')
+        return
+      }
+
+      // Never start a new provider transaction for a payment that already has
+      // a provider reference: that would create a duplicate charge/attempt.
+      if (paymentData.status === 'pending' && hasProviderReference) {
+        alert(
+          'A payment is already in progress. Please wait for it to complete or check your bookings.'
+        )
+        return
+      }
+
       let idempotencyKey = paymentData.idempotency_key
-      if (paymentData.status === 'unpaid' || (paymentData.status === 'pending' && !paymentData.idempotency_key)) {
+      if (
+        paymentData.status === 'unpaid' ||
+        (paymentData.status === 'pending' && !hasProviderReference)
+      ) {
         idempotencyKey = crypto.randomUUID()
         const { error: initiateError } = await supabase.rpc('initiate_payment', {
           p_booking_id: booking.id,
@@ -4295,7 +4437,63 @@ function Bookings({ user, onBack, onChat, onRebook, dbProviders, onReviewBooking
 
         <h2>My bookings</h2>
 
-        {loading ? (
+        <div style={{ display: 'flex', gap: 8, margin: '12px 0 16px', flexWrap: 'wrap' }}>
+          <button
+            className={`dash-btn ${paymentView === 'bookings' ? 'dash-btn-primary' : 'dash-btn-outline'}`}
+            onClick={() => setPaymentView('bookings')}
+          >
+            Bookings
+          </button>
+          <button
+            className={`dash-btn ${paymentView === 'history' ? 'dash-btn-primary' : 'dash-btn-outline'}`}
+            onClick={() => setPaymentView('history')}
+          >
+            Payment history{payments.length > 0 ? ` (${payments.length})` : ''}
+          </button>
+        </div>
+
+        {paymentView === 'history' ? (
+          paymentLoading ? (
+            <div className="empty-box large-empty">
+              <span>⏳</span>
+              <h4>Loading payments...</h4>
+              <p>Please wait while we load your payment history.</p>
+            </div>
+          ) : payments.length === 0 ? (
+            <div className="empty-box large-empty">
+              <span>💳</span>
+              <h4>No payments yet</h4>
+              <p>Payments made for completed bookings will appear here.</p>
+            </div>
+          ) : (
+            <div className="booking-list">
+              {payments.map((payment) => {
+                const booking = bookings.find((b) => b.id === payment.booking_id)
+                const payout = payouts.find((p) => p.payment_id === payment.id)
+
+                return (
+                  <div className="booking-card" key={payment.id}>
+                    <span className="booking-status">
+                      {['authorized', 'captured', 'released'].includes(String(payment.status || '').toLowerCase())
+                        ? 'PAID'
+                        : String(payment.status || 'Unknown')}
+                    </span>
+
+                    <h3>{booking?.provider_name || 'Payment'}</h3>
+                    <p>
+                      🛠️ {booking?.service_name || 'Service'} • {booking?.booking_date || 'N/A'}
+                    </p>
+                    <p style={{ color: 'var(--nf-text-muted)', fontSize: 13 }}>
+                      Booking #{payment.booking_id}
+                    </p>
+
+                    <PaymentSummary payment={payment} payout={payout} />
+                  </div>
+                )
+              })}
+            </div>
+          )
+        ) : loading ? (
           <div className="empty-box large-empty">
             <span>⏳</span>
 
@@ -4319,11 +4517,17 @@ function Bookings({ user, onBack, onChat, onRebook, dbProviders, onReviewBooking
           </div>
         ) : (
           <div className="booking-list">
-            {bookings.map((booking) => (
-              <div
-                className="booking-card"
-                key={booking.id}
-              >
+            {bookings.map((booking) => {
+              const payment = payments.find((p) => p.booking_id === booking.id)
+              const payout = payment
+                ? payouts.find((p) => p.payment_id === payment.id)
+                : null
+
+              return (
+                <div
+                  className="booking-card"
+                  key={booking.id}
+                >
                 <span
                   className={`booking-status ${String(
                     booking.status || 'Pending'
@@ -4379,6 +4583,8 @@ function Bookings({ user, onBack, onChat, onRebook, dbProviders, onReviewBooking
                       {booking.total_price}
                     </p>
                   )}
+                  
+                <PaymentSummary payment={payment} payout={payout} />
 
                 {String(booking.status || '').toLowerCase() === 'accepted' && booking.total_price && (
                   <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -4463,7 +4669,8 @@ function Bookings({ user, onBack, onChat, onRebook, dbProviders, onReviewBooking
                   </div>
                 )}
               </div>
-            ))}
+                )
+            })}
           </div>
         )}
       </main>
@@ -4789,10 +4996,43 @@ function Notifications({ user, onBack, onOpenBooking }) {
   )
 }
 
-function PaymentReturn({ onBack, setPage }) {
-  const [status, setStatus] = useState<'loading' | 'success' | 'failed' | 'verifying'>('loading')
+function PaymentReturn({ user, onBack, setPage }) {
+  const [status, setStatus] = useState('loading')
   const [message, setMessage] = useState('')
   const [bookingId, setBookingId] = useState('')
+  const [payment, setPayment] = useState(null)
+  const [payout, setPayout] = useState(null)
+  const [booking, setBooking] = useState(null)
+
+  const loadDetails = useCallback(async (paymentId, bookingValue) => {
+    if (!paymentId && !bookingValue) return
+
+    const paymentQuery = paymentId
+      ? supabase.from('payments').select('*').eq('id', paymentId).maybeSingle()
+      : supabase.from('payments').select('*').eq('booking_id', bookingValue).maybeSingle()
+
+    const [paymentResult, bookingResult, payoutResult] = await Promise.all([
+      paymentQuery,
+      supabase.from('bookings').select('*').eq('id', bookingValue).maybeSingle(),
+      paymentId
+        ? supabase.from('provider_payouts').select('*').eq('payment_id', paymentId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ])
+
+    if (paymentResult.error) {
+      console.error('Failed to load return payment:', paymentResult.error)
+    }
+    if (bookingResult.error) {
+      console.error('Failed to load return booking:', bookingResult.error)
+    }
+    if (payoutResult.error) {
+      console.error('Failed to load return payout:', payoutResult.error)
+    }
+
+    setPayment(paymentResult.data || null)
+    setBooking(bookingResult.data || null)
+    setPayout(payoutResult.data || null)
+  }, [])
 
   useEffect(() => {
     const handleReturn = async () => {
@@ -11529,6 +11769,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
   if (effectivePage === 'payment-return') {
     return (
       <PaymentReturn
+        user={user}
         onBack={() => setPage('dashboard')}
         setPage={setPage}
       />
