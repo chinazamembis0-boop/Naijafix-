@@ -87,9 +87,157 @@ Deno.serve(async (req) => {
   }
 
   const bookingId = body?.booking_id
+  const foodOrderId = body?.food_order_id
   const idempotencyKey = body?.idempotency_key
-  if (!bookingId || !idempotencyKey) {
-    return new Response(JSON.stringify({ error: 'booking_id and idempotency_key are required' }), { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+  if ((!bookingId && !foodOrderId) || !idempotencyKey) {
+    return new Response(JSON.stringify({ error: 'booking_id or food_order_id and idempotency_key are required' }), { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+  }
+
+  if (foodOrderId) {
+    const { data: foodOrder, error: foodOrderError } = await supabaseUser
+      .from('food_orders')
+      .select('id, customer_user_id, payment_status, status, total')
+      .eq('id', foodOrderId)
+      .maybeSingle()
+
+    if (foodOrderError || !foodOrder || foodOrder.customer_user_id !== user.id) {
+      return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+    }
+    if (String(foodOrder.payment_status || '').toLowerCase() !== 'pending') {
+      return new Response(JSON.stringify({ error: 'Payment already progressed past pending', status: foodOrder.payment_status }), { status: 409, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+    }
+    if (String(foodOrder.status || '').toLowerCase() === 'cancelled') {
+      return new Response(JSON.stringify({ error: 'Order is cancelled' }), { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+    }
+
+    const amountNgn = Number(foodOrder.total)
+    if (!Number.isFinite(amountNgn) || amountNgn <= 0) {
+      return new Response(JSON.stringify({ error: 'Invalid payment amount' }), { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+    }
+
+    const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}')
+    const serviceKey =
+      secretKeys.default ||
+      secretKeys.SUPABASE_SERVICE_KEY ||
+      Deno.env.get('EWIZZY_SERVICE_ROLE_KEY') ||
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ||
+      Deno.env.get('SUPABASE_SERVICE_KEY') ||
+      ''
+    if (!serviceKey) {
+      return new Response(JSON.stringify({ error: 'Server-side credentials are not configured' }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+    }
+
+    const supabaseService = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey)
+
+    let payment: any = null
+    const { data: existingPayment } = await supabaseService
+      .from('payments')
+      .select('id, food_order_id, customer_user_id, amount, currency, status, idempotency_key, nomba_reference')
+      .eq('food_order_id', foodOrderId)
+      .maybeSingle()
+
+    if (existingPayment) {
+      if (existingPayment.status !== 'pending') {
+        return new Response(JSON.stringify({ error: 'Payment already progressed past pending', status: existingPayment.status }), { status: 409, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+      }
+      if (existingPayment.idempotency_key && existingPayment.idempotency_key !== idempotencyKey) {
+        return new Response(JSON.stringify({ error: 'Payment already initialized with a different idempotency key', status: existingPayment.status }), { status: 409, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+      }
+      payment = existingPayment
+    } else {
+      const { data: insertedPayment, error: insertError } = await supabaseService
+        .from('payments')
+        .insert({
+          food_order_id: foodOrderId,
+          entity_type: 'food_order',
+          customer_user_id: user.id,
+          provider_user_id: null,
+          amount: amountNgn,
+          currency: 'NGN',
+          status: 'pending',
+          idempotency_key: idempotencyKey,
+        })
+        .select('id, food_order_id, customer_user_id, amount, currency, status, idempotency_key, nomba_reference')
+        .single()
+
+      if (insertError) {
+        const { data: racedPayment } = await supabaseService
+  const { data: payment, error: paymentError } = await supabaseUser
+    .from('payments')
+          .select('id, food_order_id, customer_user_id, amount, currency, status, idempotency_key, nomba_reference')
+          .eq('food_order_id', foodOrderId)
+          .maybeSingle()
+        if (!racedPayment) {
+          return new Response(JSON.stringify({ error: 'Failed to create payment', detail: insertError.message }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+        }
+        payment = racedPayment
+      } else {
+        payment = insertedPayment
+      }
+    }
+
+    if (!payment || payment.customer_user_id !== user.id) {
+      return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+    }
+
+    const amountString = amountNgn.toFixed(2)
+    const accessToken = await getNombaAccessToken()
+    const accountId = Deno.env.get('NOMBA_ACCOUNT_ID')!
+    const callbackUrl = `${Deno.env.get('SITE_URL') || ''}/#/payment-return?food_order_id=${foodOrderId}&payment_id=${payment.id}&provider=nomba`
+
+    const checkoutRes = await fetch(`${NOMBA_BASE_URL}/v1/checkout/order`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        'accountId': accountId,
+      },
+      body: JSON.stringify({
+        order: {
+          amount: amountString,
+          currency: payment.currency || 'NGN',
+          customerEmail: user.email || `${user.id}@example.com`,
+          callbackUrl,
+          customerId: user.id,
+          orderMetaData: {
+            food_order_id: String(foodOrderId),
+            payment_id: String(payment.id),
+            provider: 'nomba',
+          },
+        },
+      }),
+    })
+
+    const checkoutData = await checkoutRes.json()
+    if (!checkoutRes.ok || checkoutData.code !== '00' || !checkoutData.data) {
+      return new Response(JSON.stringify({ error: 'Nomba checkout initialization failed', detail: checkoutData }), { status: 502, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+    }
+
+    const { checkoutLink, orderReference: returnedOrderReference } = checkoutData.data
+
+    const { data: result, error: rpcError } = await supabaseService.rpc(
+      'initialize_nomba_reference',
+      {
+        p_payment_id: payment.id,
+        p_nomba_reference: returnedOrderReference,
+      }
+    )
+
+    if (rpcError) {
+      return new Response(JSON.stringify({ error: 'Failed to store Nomba reference', detail: rpcError.message }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+    }
+
+    return new Response(JSON.stringify({
+      ok: true,
+      payment_id: result.payment_id,
+      nomba_reference: result.nomba_reference,
+      checkout_link: checkoutLink,
+      order_reference: returnedOrderReference,
+      amount_ngn: amountNgn,
+      currency: payment.currency,
+      status: result.status,
+      food_order_id: foodOrderId,
+    }), { status: 200, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
   }
 
   const { data: payment, error: paymentError } = await supabaseUser

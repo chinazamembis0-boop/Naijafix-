@@ -143,7 +143,7 @@ Deno.serve(async (req) => {
 
   const { data: payment, error: paymentError } = await supabase
     .from('payments')
-    .select('id, booking_id, customer_user_id, amount, currency, status, nomba_reference')
+    .select('id, booking_id, customer_user_id, amount, currency, status, nomba_reference, food_order_id, entity_type')
     .in('nomba_reference', uniqueRefs)
     .maybeSingle()
 
@@ -154,6 +154,16 @@ Deno.serve(async (req) => {
   // Use the canonical STORED reference for all downstream handling (audit +
   // server-side re-verification), never the raw webhook candidate alone.
   nombaReference = payment.nomba_reference
+
+  let foodOrder: any = null
+  if (payment.food_order_id) {
+    const { data } = await supabase
+      .from('food_orders')
+      .select('id, customer_user_id, payment_status, total, restaurant_id')
+      .eq('id', payment.food_order_id)
+      .maybeSingle()
+    foodOrder = data
+  }
 
   if (payment.status === 'authorized' || payment.status === 'released' || payment.status === 'refunded') {
     return new Response('OK: already advanced', { status: 200 })
@@ -220,7 +230,7 @@ Deno.serve(async (req) => {
     }
 
     // 6. Compare amounts numerically (API may return "202.8" vs 202.80).
-    const expectedAmount = Number(payment.amount)
+    const expectedAmount = foodOrder ? Number(foodOrder.total) : Number(payment.amount)
     const txAmount = Number(tx?.amount ?? tx?.onlineCheckoutAmount ?? tx?.transactionAmount)
     if (!Number.isFinite(txAmount) || Math.abs(txAmount - expectedAmount) > 0.001) {
       return new Response('OK: amount mismatch', { status: 200 })
@@ -241,13 +251,28 @@ Deno.serve(async (req) => {
     // 10. Confirm only after all checks passed. Check the RPC result: a
     //     confirmation error must NOT be acked as success (it did not commit;
     //     the RPC is atomic, so a retry can safely reprocess).
-    const { error: confirmError } = await supabase.rpc('confirm_nomba_payment', {
-      p_booking_id: payment.booking_id,
-      p_nomba_reference: nombaReference,
-      p_authorized: true,
-    })
-    if (confirmError) {
-      return new Response('ERROR: confirmation failed', { status: 500 })
+    if (foodOrder) {
+      if (payment.status === 'authorized' || payment.status === 'released' || payment.status === 'refunded') {
+        // already handled above
+      } else {
+        await supabase.from('payments').update({ status: 'authorized', authorized_at: new Date().toISOString(), captured_at: new Date().toISOString() }).eq('id', payment.id).eq('status', 'pending')
+        await supabase.from('food_orders').update({ payment_status: 'paid', updated_at: new Date().toISOString() }).eq('id', foodOrder.id)
+
+        const { data: restaurant } = await supabase.from('restaurants').select('owner_user_id').eq('id', foodOrder.restaurant_id).maybeSingle()
+        await supabase.rpc('create_notification', { p_user_id: payment.customer_user_id, p_type: 'payment', p_title: 'Payment confirmed', p_message: `Your food order payment was confirmed.` })
+        if (restaurant?.owner_user_id) {
+          await supabase.rpc('create_notification', { p_user_id: restaurant.owner_user_id, p_type: 'payment', p_title: 'Order paid', p_message: `A customer payment was confirmed for order ${foodOrder.id}.` })
+        }
+      }
+    } else {
+      const { error: confirmError } = await supabase.rpc('confirm_nomba_payment', {
+        p_booking_id: payment.booking_id,
+        p_nomba_reference: nombaReference,
+        p_authorized: true,
+      })
+      if (confirmError) {
+        return new Response('ERROR: confirmation failed', { status: 500 })
+      }
     }
 
     // Defect 5: record the audit row AFTER successful processing so a failed
@@ -275,14 +300,18 @@ Deno.serve(async (req) => {
       return new Response('OK: already failed', { status: 200 })
     }
 
-    const { error: confirmErr } = await supabase.rpc('confirm_nomba_payment', {
-      p_booking_id: payment.booking_id,
-      p_nomba_reference: nombaReference,
-      p_authorized: false,
-    })
-    if (confirmErr) {
-      // Do not false-ack if the failure confirmation failed; signal retry.
-      return new Response('ERROR: failure confirmation failed', { status: 500 })
+    if (foodOrder) {
+      await supabase.from('payments').update({ status: 'failed' }).eq('id', payment.id).eq('status', 'pending')
+      await supabase.from('food_orders').update({ payment_status: 'failed', updated_at: new Date().toISOString() }).eq('id', foodOrder.id)
+    } else {
+      const { error: confirmErr } = await supabase.rpc('confirm_nomba_payment', {
+        p_booking_id: payment.booking_id,
+        p_nomba_reference: nombaReference,
+        p_authorized: false,
+      })
+      if (confirmErr) {
+        return new Response('ERROR: failure confirmation failed', { status: 500 })
+      }
     }
 
     // Defect 5: record the audit row after processing (non-throwing on a

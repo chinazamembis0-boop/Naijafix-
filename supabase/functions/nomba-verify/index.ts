@@ -74,6 +74,7 @@ Deno.serve(async (req) => {
   // Accept either payment_id/booking_id (return redirect) or a nomba_reference.
   const paymentId = body?.payment_id
   const bookingId = body?.booking_id
+  const foodOrderId = body?.food_order_id
   let nombaReference = body?.nomba_reference
 
   let paymentQuery = supabaseUser
@@ -84,6 +85,8 @@ Deno.serve(async (req) => {
     paymentQuery = paymentQuery.eq('id', paymentId)
   } else if (bookingId) {
     paymentQuery = paymentQuery.eq('booking_id', bookingId)
+  } else if (foodOrderId) {
+    paymentQuery = paymentQuery.eq('food_order_id', foodOrderId)
   } else if (nombaReference) {
     paymentQuery = paymentQuery.eq('nomba_reference', nombaReference)
   } else {
@@ -100,6 +103,22 @@ Deno.serve(async (req) => {
   }
   if (payment.customer_user_id !== user.id) {
     return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: { 'Content-Type': 'application/json' } })
+  }
+
+  let foodOrder: any = null
+  if (foodOrderId) {
+    const { data, error } = await supabaseUser
+      .from('food_orders')
+      .select('id, customer_user_id, payment_status, total, restaurant_id')
+      .eq('id', foodOrderId)
+      .maybeSingle()
+    if (error || !data || data.customer_user_id !== user.id) {
+      return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: { 'Content-Type': 'application/json' } })
+    }
+    foodOrder = data
+    if (Number(foodOrder.total) !== Number(payment.amount)) {
+      // Keep DB-authoritative amount on payment row if mismatched by stale data.
+    }
   }
   if (!payment.nomba_reference) {
     return new Response(JSON.stringify({ error: 'Payment has no Nomba reference' }), { status: 409, headers: { 'Content-Type': 'application/json' } })
@@ -141,7 +160,7 @@ Deno.serve(async (req) => {
 
   // Nomba amounts are in major units (naira), not kobo. Compare numerically
   // because the API may return "202.8" while the payment row is 202.80.
-  const expectedAmount = Number(payment.amount)
+  const expectedAmount = foodOrder ? Number(foodOrder.total) : Number(payment.amount)
   const txAmount = Number(tx?.amount ?? tx?.onlineCheckoutAmount ?? tx?.transactionAmount)
   if (!Number.isFinite(txAmount) || Math.abs(txAmount - expectedAmount) > 0.001) {
     return new Response(JSON.stringify({ error: 'Amount mismatch' }), { status: 400, headers: { 'Content-Type': 'application/json' } })
@@ -200,6 +219,56 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_URL')!,
     serviceKey
   )
+
+  if (foodOrderId && foodOrder) {
+    if (payment.status === 'authorized' || payment.status === 'captured' || payment.status === 'released') {
+      return new Response(JSON.stringify({
+        ok: true,
+        payment_id: payment.id,
+        status: payment.status,
+        authorized: true,
+        nomba_reference: nombaReference,
+        idempotent: true,
+        food_order_id: foodOrderId,
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }
+
+    if (authorized) {
+      await supabaseService.from('payments').update({
+        status: 'authorized',
+        authorized_at: new Date().toISOString(),
+        captured_at: new Date().toISOString(),
+      }).eq('id', payment.id).eq('status', 'pending')
+
+      await supabaseService.from('food_orders').update({
+        payment_status: 'paid',
+        updated_at: new Date().toISOString(),
+      }).eq('id', foodOrderId)
+
+      const { data: restaurant } = await supabaseService
+        .from('restaurants')
+        .select('owner_user_id')
+        .eq('id', foodOrder.restaurant_id)
+        .maybeSingle()
+
+      await supabaseService.rpc('create_notification', { p_user_id: user.id, p_type: 'payment', p_title: 'Payment confirmed', p_message: `Your food order payment was confirmed.` })
+      if (restaurant?.owner_user_id) {
+        await supabaseService.rpc('create_notification', { p_user_id: restaurant.owner_user_id, p_type: 'payment', p_title: 'Order paid', p_message: `A customer payment was confirmed for order ${foodOrderId}.` })
+      }
+    } else if (isFailed) {
+      await supabaseService.from('payments').update({ status: 'failed' }).eq('id', payment.id).eq('status', 'pending')
+      await supabaseService.from('food_orders').update({ payment_status: 'failed', updated_at: new Date().toISOString() }).eq('id', foodOrderId)
+    }
+
+    return new Response(JSON.stringify({
+      ok: true,
+      payment_id: payment.id,
+      status: authorized ? 'authorized' : (isFailed ? 'failed' : txStatus),
+      authorized,
+      nomba_reference: nombaReference,
+      food_order_id: foodOrderId,
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }
 
   const { data: result, error: rpcError } = await supabaseService.rpc('confirm_nomba_payment', {
     p_booking_id: payment.booking_id,
