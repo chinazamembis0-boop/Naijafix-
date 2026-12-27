@@ -192,10 +192,10 @@ function FoodCheckout({ cart = [], restaurant, deliveryFee = 0, user, customerLo
         </div>
 
         <div className="nf-payment-notice">
-          <strong>Payment not available online yet</strong>
+          <strong>Pay securely online with Nomba</strong>
           <p>
-            Ewizzy does not process online payments for food orders. Your order will be saved and the
-            restaurant will contact you to arrange payment on delivery. No money will be taken now.
+            Your order total includes food and delivery. You will be redirected to Nomba to complete
+            payment. The order is only marked paid after server-side verification.
           </p>
         </div>
 
