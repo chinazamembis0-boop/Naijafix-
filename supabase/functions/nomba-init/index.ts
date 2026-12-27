@@ -117,11 +117,11 @@ Deno.serve(async (req) => {
 
     const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}')
     const serviceKey =
-      secretKeys.default ||
-      secretKeys.SUPABASE_SERVICE_KEY ||
       Deno.env.get('EWIZZY_SERVICE_ROLE_KEY') ||
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ||
       Deno.env.get('SUPABASE_SERVICE_KEY') ||
+      secretKeys.default ||
+      secretKeys.SUPABASE_SERVICE_KEY ||
       ''
     if (!serviceKey) {
       return new Response(JSON.stringify({ error: 'Server-side credentials are not configured' }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
@@ -162,13 +162,23 @@ Deno.serve(async (req) => {
 
       if (insertError) {
         const { data: racedPayment } = await supabaseService
-  const { data: payment, error: paymentError } = await supabaseUser
-    .from('payments')
+          .from('payments')
           .select('id, food_order_id, customer_user_id, amount, currency, status, idempotency_key, nomba_reference')
           .eq('food_order_id', foodOrderId)
           .maybeSingle()
         if (!racedPayment) {
-          return new Response(JSON.stringify({ error: 'Failed to create payment', detail: insertError.message }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+          let serviceRoleClaim = 'unknown'
+          try {
+            const parts = String(serviceKey).split('.')
+            if (parts.length === 3) {
+              const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
+              serviceRoleClaim = payload?.role || 'missing'
+            }
+          } catch {
+            serviceRoleClaim = 'unreadable'
+          }
+          console.error('nomba-init food order payment insert failed:', insertError?.message, 'service_role_claim=', serviceRoleClaim)
+          return new Response(JSON.stringify({ error: 'Failed to create payment', stage: 'payment_insert', detail: insertError.message, service_role_claim: serviceRoleClaim }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
         }
         payment = racedPayment
       } else {
@@ -199,18 +209,20 @@ Deno.serve(async (req) => {
           customerEmail: user.email || `${user.id}@example.com`,
           callbackUrl,
           customerId: user.id,
-          orderMetaData: {
-            food_order_id: String(foodOrderId),
-            payment_id: String(payment.id),
-            provider: 'nomba',
-          },
+        orderMetaData: {
+          food_order_id: String(foodOrderId),
+          payment_id: String(payment.id),
+          provider: 'nomba',
         },
+        allowedPaymentMethods: ['Card', 'Transfer'],
+      },
       }),
     })
 
     const checkoutData = await checkoutRes.json()
     if (!checkoutRes.ok || checkoutData.code !== '00' || !checkoutData.data) {
-      return new Response(JSON.stringify({ error: 'Nomba checkout initialization failed', detail: checkoutData }), { status: 502, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+      console.error('nomba-init food order checkout failed:', checkoutData?.code || checkoutRes.status)
+return new Response(JSON.stringify({ error: 'Nomba checkout initialization failed', stage: 'nomba_checkout', detail: checkoutData }), { status: 502, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
     }
 
     const { checkoutLink, orderReference: returnedOrderReference } = checkoutData.data
@@ -224,7 +236,7 @@ Deno.serve(async (req) => {
     )
 
     if (rpcError) {
-      return new Response(JSON.stringify({ error: 'Failed to store Nomba reference', detail: rpcError.message }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+return new Response(JSON.stringify({ error: 'Failed to store Nomba reference', stage: 'nomba_reference_rpc', detail: rpcError.message }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
     }
 
     return new Response(JSON.stringify({
@@ -307,6 +319,7 @@ Deno.serve(async (req) => {
           payment_id: String(payment.id),
           provider: 'nomba',
         },
+        allowedPaymentMethods: ['Card', 'Transfer'],
       },
     }),
   })
@@ -345,6 +358,7 @@ Deno.serve(async (req) => {
   )
 
   if (rpcError) {
+    console.error('nomba-init food order reference RPC failed:', rpcError?.message)
     return new Response(JSON.stringify({ error: 'Failed to store Nomba reference', detail: rpcError.message }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
   }
 
