@@ -5,6 +5,7 @@ import './components/DashboardUI.css'
 import { Logo } from './components/Logo.jsx'
 import PhoneAuth from './components/PhoneAuth.jsx'
 import { isPhoneAuthHandoffActive } from './phoneAuthHandoff.js'
+import { CustomerProfile } from './components/CustomerProfile.jsx'
 import {
   SectionHeader,
   StatusBadge,
@@ -39,6 +40,9 @@ const FoodOrderHistory = lazy(() => import('./components/FoodOrderHistory.jsx'))
 const ViewAllServices = lazy(() => import('./components/ViewAllServices.jsx'))
 const RestaurantDashboard = lazy(() => import('./components/RestaurantDashboard.jsx'))
 const RiderDashboard = lazy(() => import('./components/RiderDashboard.jsx'))
+const ProviderProfile = lazy(() => import('./components/ProviderProfile.jsx'))
+const RestaurantProfile = lazy(() => import('./components/RestaurantProfile.jsx'))
+const AdminProfile = lazy(() => import('./components/AdminProfile.jsx'))
 const ShareableProvider = lazy(() => import('./components/ShareableProvider.jsx'))
 const RestaurantSignup = lazy(() => import('./components/RestaurantSignup.jsx'))
 const DispatchBooking = lazy(() => import('./components/DispatchBooking.jsx'))
@@ -50,6 +54,12 @@ const PrivacyPolicy = lazy(() => import('./components/PolicyPages.jsx').then(m =
 const CancellationPolicy = lazy(() => import('./components/PolicyPages.jsx').then(m => ({ default: m.CancellationPolicy })))
 const AcceptableUsePolicy = lazy(() => import('./components/PolicyPages.jsx').then(m => ({ default: m.AcceptableUsePolicy })))
 const DisputePolicy = lazy(() => import('./components/PolicyPages.jsx').then(m => ({ default: m.DisputePolicy })))
+const UserSettings = lazy(() => import('./components/UserSettings.jsx'))
+const AccountManagement = lazy(() => import('./components/AccountManagement.jsx'))
+const UnifiedOnboarding = lazy(() => import('./components/UnifiedOnboarding.jsx'))
+const VerificationFlow = lazy(() => import('./components/VerificationFlow.jsx'))
+const PrivacySharing = lazy(() => import('./components/PrivacySharing.jsx'))
+const ProfileCompletion = lazy(() => import('./components/ProfileCompletion.jsx'))
 
 const defaultServices = allServices
 
@@ -8074,7 +8084,7 @@ function ProviderDashboard({
   )
 }
 
-function AdminDashboard({ user, onLogout, onHome }) {
+function AdminDashboard({ user, onLogout, onHome, onProfile }) {
   const [verifications, setVerifications] = useState([])
   const [customerVerifications, setCustomerVerifications] = useState([])
   const [riderVerifications, setRiderVerifications] = useState([])
@@ -11374,6 +11384,12 @@ const targetPage =
     ? page
     : page === 'admin-dashboard' && user?.role !== 'admin'
     ? 'home'
+    : page === 'admin-profile' && user?.role !== 'admin'
+    ? 'home'
+    : page === 'provider-profile' && user?.role !== 'provider'
+    ? 'home'
+    : page === 'restaurant-profile' && user?.role !== 'restaurant'
+    ? 'home'
     : page === 'rider-dashboard' && canRiderDashboard
     ? 'rider-dashboard'
     : page === 'dashboard' || page === 'provider-dashboard' || page === 'rider-dashboard' || page === 'restaurant-dashboard'
@@ -11455,6 +11471,7 @@ const targetPage =
         user={user}
         onLogout={handleLogout}
         onHome={() => setPage('home')}
+        onProfile={() => setPage('admin-profile')}
       />
     )
   }
@@ -11487,6 +11504,121 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
         riderApproved={riderApproved}
         onRiderDashboard={() => setPage('rider-dashboard')}
       />
+    )
+  }
+
+  if (effectivePage === 'provider-profile') {
+    return (
+      <Suspense fallback={<LoadingState text="Loading provider profile..." />}>
+        <ProviderProfile
+          key="provider-profile"
+          user={user}
+          onBack={() => setPage('provider-dashboard')}
+          onLogout={handleLogout}
+        />
+      </Suspense>
+    )
+  }
+
+  if (effectivePage === 'restaurant-profile') {
+    return (
+      <Suspense fallback={<LoadingState text="Loading restaurant profile..." />}>
+        <RestaurantProfile
+          key="restaurant-profile"
+          user={user}
+          onBack={() => setPage('restaurant-dashboard')}
+          onLogout={handleLogout}
+        />
+      </Suspense>
+    )
+  }
+
+  if (effectivePage === 'admin-profile') {
+    return (
+      <Suspense fallback={<LoadingState text="Loading admin profile..." />}>
+        <AdminProfile
+          key="admin-profile"
+          user={user}
+          onBack={() => setPage('admin-dashboard')}
+          onLogout={handleLogout}
+        />
+      </Suspense>
+    )
+  }
+
+  if (effectivePage === 'user-settings') {
+    return (
+      <Suspense fallback={<LoadingState text="Loading settings..." />}>
+        <UserSettings
+          key="user-settings"
+          user={user}
+          onBack={() => setPage('profile')}
+          onLogout={handleLogout}
+        />
+      </Suspense>
+    )
+  }
+
+  if (effectivePage === 'account-management') {
+    return (
+      <Suspense fallback={<LoadingState text="Loading account..." />}>
+        <AccountManagement
+          key="account-management"
+          user={user}
+          onBack={() => setPage('profile')}
+          onLogout={handleLogout}
+        />
+      </Suspense>
+    )
+  }
+
+  if (effectivePage === 'unified-onboarding') {
+    return (
+      <Suspense fallback={<LoadingState text="Loading onboarding..." />}>
+        <UnifiedOnboarding
+          key="unified-onboarding"
+          user={user}
+          onBack={() => setPage('dashboard')}
+          onComplete={() => setPage('profile')}
+        />
+      </Suspense>
+    )
+  }
+
+  if (effectivePage === 'verification-flow') {
+    return (
+      <Suspense fallback={<LoadingState text="Loading verification..." />}>
+        <VerificationFlow
+          key="verification-flow"
+          user={user}
+          onBack={() => setPage('profile')}
+          type={user?.role === 'provider' ? 'provider' : 'customer'}
+        />
+      </Suspense>
+    )
+  }
+
+  if (effectivePage === 'privacy-sharing') {
+    return (
+      <Suspense fallback={<LoadingState text="Loading privacy..." />}>
+        <PrivacySharing
+          key="privacy-sharing"
+          user={user}
+          onBack={() => setPage('profile')}
+        />
+      </Suspense>
+    )
+  }
+
+  if (effectivePage === 'profile-completion') {
+    return (
+      <Suspense fallback={<LoadingState text="Loading profile..." />}>
+        <ProfileCompletion
+          key="profile-completion"
+          user={user}
+          onBack={() => setPage('profile')}
+        />
+      </Suspense>
     )
   }
 
@@ -11756,12 +11888,13 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
 
   if (effectivePage === 'profile') {
     return (
-      <Profile
+      <CustomerProfile
         user={user}
         onBack={() =>
           setPage('dashboard')
         }
         onLogout={handleLogout}
+        ReportForm={ReportForm}
       />
     )
   }
