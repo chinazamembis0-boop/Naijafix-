@@ -38,7 +38,7 @@ function OsmAttribution() {
   )
 }
 
-function CustomerProfile({ user, onBack, onLogout, ReportForm }) {
+function CustomerProfile({ user, onBack, onLogout, ReportForm, setPage }) {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [avatarUrl, setAvatarUrl] = useState('')
@@ -527,6 +527,30 @@ function CustomerProfile({ user, onBack, onLogout, ReportForm }) {
             </DashboardCard>
           </>
         )}
+        <SectionHeader label="ACCOUNT" title="Account settings" />
+        <DashboardCard>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
+            {setPage && (
+              <>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('user-settings')}>
+                  Settings & preferences
+                </button>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('account-management')}>
+                  Account management
+                </button>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('privacy-sharing')}>
+                  Privacy & sharing
+                </button>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('profile-completion')}>
+                  Profile completion
+                </button>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('verification-flow')}>
+                  Identity verification
+                </button>
+              </>
+            )}
+          </div>
+        </DashboardCard>
         <button className="dash-btn dash-btn-danger dash-btn-full" onClick={onLogout}>
           Log out
         </button>

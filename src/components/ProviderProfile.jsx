@@ -36,7 +36,7 @@ function OsmAttribution() {
   )
 }
 
-function ProviderProfile({ user, onBack, onLogout }) {
+function ProviderProfile({ user, onBack, onLogout, setPage }) {
   const [providerProfile, setProviderProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [avatarUrl, setAvatarUrl] = useState('')
@@ -417,6 +417,30 @@ function ProviderProfile({ user, onBack, onLogout }) {
             <p style={{ marginTop: 8, fontSize: 13, color: 'var(--nf-navy)' }}>✓ Document submitted</p>
           )}
         </VerificationCard>
+        <SectionHeader label="ACCOUNT" title="Account settings" />
+        <DashboardCard>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
+            {setPage && (
+              <>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('user-settings')}>
+                  Settings & preferences
+                </button>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('account-management')}>
+                  Account management
+                </button>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('privacy-sharing')}>
+                  Privacy & sharing
+                </button>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('profile-completion')}>
+                  Profile completion
+                </button>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('verification-flow')}>
+                  Identity verification
+                </button>
+              </>
+            )}
+          </div>
+        </DashboardCard>
         <button className="dash-btn dash-btn-danger dash-btn-full" onClick={onLogout}>
           Log out
         </button>

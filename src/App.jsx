@@ -7193,14 +7193,17 @@ function ProviderDashboard({
                   <StatusBadge status={verification?.status || 'unverified'} />
                 </div>
               </div>
-              <div className="dash-btn-group">
-                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={startEditingProvider}>
-                  Edit Profile
-                </button>
-                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={onNotifications}>
-                  Notifications {unreadNotifications > 0 && `(${unreadNotifications})`}
-                </button>
-              </div>
+                <div className="dash-btn-group">
+                  <button className="dash-btn dash-btn-primary dash-btn-full" onClick={onProfile}>
+                    My Profile
+                  </button>
+                  <button className="dash-btn dash-btn-outline dash-btn-full" onClick={startEditingProvider}>
+                    Edit Profile
+                  </button>
+                  <button className="dash-btn dash-btn-outline dash-btn-full" onClick={onNotifications}>
+                    Notifications {unreadNotifications > 0 && `(${unreadNotifications})`}
+                  </button>
+                </div>
             </DashboardCard>
 
             <StatGrid>
@@ -11491,10 +11494,7 @@ const targetPage =
         onBookings={() =>
           window.scrollTo({ top: 0, behavior: 'smooth' })
         }
-        onProfile={() => {
-          const el = document.querySelector('.dash-profile-header')
-          el?.scrollIntoView({ behavior: 'smooth' })
-        }}
+        onProfile={() => setPage('provider-profile')}
         onLogout={handleLogout}
          onFindService={() => {
            setMarketplaceBackPage('provider-dashboard')
@@ -11515,6 +11515,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
           user={user}
           onBack={() => setPage('provider-dashboard')}
           onLogout={handleLogout}
+          setPage={setPage}
         />
       </Suspense>
     )
@@ -11528,6 +11529,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
           user={user}
           onBack={() => setPage('restaurant-dashboard')}
           onLogout={handleLogout}
+          setPage={setPage}
         />
       </Suspense>
     )
@@ -11541,6 +11543,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
           user={user}
           onBack={() => setPage('admin-dashboard')}
           onLogout={handleLogout}
+          setPage={setPage}
         />
       </Suspense>
     )
@@ -11554,6 +11557,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
           user={user}
           onBack={() => setPage('profile')}
           onLogout={handleLogout}
+          setPage={setPage}
         />
       </Suspense>
     )
@@ -11567,6 +11571,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
           user={user}
           onBack={() => setPage('profile')}
           onLogout={handleLogout}
+          setPage={setPage}
         />
       </Suspense>
     )
@@ -11580,6 +11585,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
           user={user}
           onBack={() => setPage('dashboard')}
           onComplete={() => setPage('profile')}
+          setPage={setPage}
         />
       </Suspense>
     )
@@ -11593,6 +11599,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
           user={user}
           onBack={() => setPage('profile')}
           type={user?.role === 'provider' ? 'provider' : 'customer'}
+          setPage={setPage}
         />
       </Suspense>
     )
@@ -11605,6 +11612,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
           key="privacy-sharing"
           user={user}
           onBack={() => setPage('profile')}
+          setPage={setPage}
         />
       </Suspense>
     )
@@ -11617,6 +11625,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
           key="profile-completion"
           user={user}
           onBack={() => setPage('profile')}
+          setPage={setPage}
         />
       </Suspense>
     )
@@ -11895,6 +11904,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
         }
         onLogout={handleLogout}
         ReportForm={ReportForm}
+        setPage={setPage}
       />
     )
   }
@@ -12061,6 +12071,7 @@ onFood={() => { setFoodBackPage('provider-dashboard'); setPage('food') }}
           user={user}
           onBack={() => setPage('home')}
           onRegister={() => setPage('restaurant-signup')}
+          onProfile={() => setPage('restaurant-profile')}
         />
       </Suspense>
     )

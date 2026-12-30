@@ -6,7 +6,7 @@ import { Logo } from './Logo.jsx'
 
 const RESTAURANT_IMAGE_BUCKET = 'restaurant-images'
 
-function RestaurantDashboard({ user, onBack, onRegister }) {
+function RestaurantDashboard({ user, onBack, onRegister, onProfile }) {
   const [restaurant, setRestaurant] = useState(null)
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
@@ -234,6 +234,11 @@ function RestaurantDashboard({ user, onBack, onRegister }) {
       <header className="inner-header">
         <button className="back-link" onClick={onBack}>← Back</button>
         <Logo size="small" showTagline={false} />
+        {onProfile && (
+          <button className="dash-btn dash-btn-outline dash-btn-sm" onClick={onProfile} style={{ marginLeft: 'auto' }}>
+            Profile
+          </button>
+        )}
       </header>
 
       <main className="inner-content">

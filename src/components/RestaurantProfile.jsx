@@ -29,7 +29,7 @@ function OsmAttribution() {
   )
 }
 
-function RestaurantProfile({ user, onBack, onLogout }) {
+function RestaurantProfile({ user, onBack, onLogout, setPage }) {
   const [restaurant, setRestaurant] = useState(null)
   const [loading, setLoading] = useState(true)
   const [logoUrl, setLogoUrl] = useState('')
@@ -360,6 +360,27 @@ function RestaurantProfile({ user, onBack, onLogout }) {
               <button type="button" className="dash-btn dash-btn-danger dash-btn-full" onClick={removeCover} disabled={uploadingCover}>
                 Remove cover
               </button>
+            )}
+          </div>
+        </DashboardCard>
+        <SectionHeader label="ACCOUNT" title="Account settings" />
+        <DashboardCard>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
+            {setPage && (
+              <>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('user-settings')}>
+                  Settings & preferences
+                </button>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('account-management')}>
+                  Account management
+                </button>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('privacy-sharing')}>
+                  Privacy & sharing
+                </button>
+                <button className="dash-btn dash-btn-outline dash-btn-full" onClick={() => setPage('profile-completion')}>
+                  Profile completion
+                </button>
+              </>
             )}
           </div>
         </DashboardCard>
