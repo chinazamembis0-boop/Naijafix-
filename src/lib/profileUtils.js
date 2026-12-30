@@ -1,5 +1,6 @@
 import { supabase, getSignedStorageUrl, uploadPrivateFile } from '../supabase.js'
 import { STORAGE_BUCKETS } from './profileTypes.js'
+import { uploadImage, deleteStorageFile } from './mediaUtils.js'
 
 export async function loadProfile(userId) {
   if (!userId) return { data: null, error: null }
@@ -57,6 +58,241 @@ export async function loadProviderProfile(userId) {
     .eq('user_id', userId)
     .maybeSingle()
   return { data, error }
+}
+
+export async function uploadCoverPhoto(userId, file, table = 'profiles', column = 'cover_image_url') {
+  if (!userId || !file) return { data: null, error: new Error('Missing user_id or file') }
+  try {
+    const result = await uploadImage(STORAGE_BUCKETS.profilePhotos, userId, file, { compress: true })
+    if (result.error) throw result.error
+    const { data, error } = await supabase
+      .from(table)
+      .update({ [column]: result.data.path })
+      .eq('user_id', userId)
+      .select('*')
+      .maybeSingle()
+    if (error) throw error
+    const signedUrl = await getSignedStorageUrl(STORAGE_BUCKETS.profilePhotos, result.data.path)
+    return { data: { ...data, cover_signed_url: signedUrl }, error: null }
+  } catch (error) {
+    return { data: null, error }
+  }
+}
+
+export async function removeCoverPhoto(userId, table = 'profiles', column = 'cover_image_url') {
+  if (!userId) return { error: new Error('Missing user_id') }
+  const { error } = await supabase
+    .from(table)
+    .update({ [column]: null })
+    .eq('user_id', userId)
+  return { error }
+}
+
+export async function loadCustomerPhotos(customerUserId) {
+  if (!customerUserId) return { data: [], error: null }
+  const { data, error } = await supabase
+    .from('customer_profile_photos')
+    .select('*')
+    .eq('customer_user_id', customerUserId)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: false })
+  if (error) return { data: [], error }
+  // Generate signed URLs
+  const photos = []
+  for (const photo of (data || [])) {
+    try {
+      const signedUrl = await getSignedStorageUrl(STORAGE_BUCKETS.profilePhotos, photo.image_url)
+      photos.push({ ...photo, signedUrl })
+    } catch {
+      photos.push({ ...photo, signedUrl: '' })
+    }
+  }
+  return { data: photos, error: null }
+}
+
+export async function uploadCustomerPhoto(customerUserId, file, caption = '', isPublic = false) {
+  if (!customerUserId || !file) return { data: null, error: new Error('Missing user_id or file') }
+  try {
+    const result = await uploadImage(STORAGE_BUCKETS.profilePhotos, customerUserId, file, { compress: true })
+    if (result.error) throw result.error
+    const { data, error } = await supabase
+      .from('customer_profile_photos')
+      .insert({
+        customer_user_id: customerUserId,
+        image_url: result.data.path,
+        caption: caption || null,
+        is_public: isPublic,
+        sort_order: 0,
+      })
+      .select('*')
+      .single()
+    if (error) throw error
+    const signedUrl = await getSignedStorageUrl(STORAGE_BUCKETS.profilePhotos, result.data.path)
+    return { data: { ...data, signedUrl }, error: null }
+  } catch (error) {
+    return { data: null, error }
+  }
+}
+
+export async function updateCustomerPhoto(photoId, customerUserId, updates) {
+  if (!photoId || !customerUserId) return { data: null, error: new Error('Missing photo_id or user_id') }
+  const { data, error } = await supabase
+    .from('customer_profile_photos')
+    .update(updates)
+    .eq('id', photoId)
+    .eq('customer_user_id', customerUserId)
+    .select('*')
+    .maybeSingle()
+  return { data, error }
+}
+
+export async function deleteCustomerPhoto(photoId, customerUserId, imagePath) {
+  if (!photoId || !customerUserId) return { error: new Error('Missing photo_id or user_id') }
+  try {
+    // Delete from storage first
+    if (imagePath) {
+      await deleteStorageFile(STORAGE_BUCKETS.profilePhotos, imagePath)
+    }
+    // Then delete from database
+    const { error } = await supabase
+      .from('customer_profile_photos')
+      .delete()
+      .eq('id', photoId)
+      .eq('customer_user_id', customerUserId)
+    return { error }
+  } catch (error) {
+    return { error }
+  }
+}
+
+export async function reorderCustomerPhotos(customerUserId, photoIds) {
+  if (!customerUserId || !photoIds?.length) return { error: new Error('Missing user_id or photo_ids') }
+  try {
+    for (let i = 0; i < photoIds.length; i++) {
+      await supabase
+        .from('customer_profile_photos')
+        .update({ sort_order: i })
+        .eq('id', photoIds[i])
+        .eq('customer_user_id', customerUserId)
+    }
+    return { error: null }
+  } catch (error) {
+    return { error }
+  }
+}
+
+export async function loadProviderWorkSamples(providerUserId) {
+  if (!providerUserId) return { data: [], error: null }
+  const { data, error } = await supabase
+    .from('provider_work_samples')
+    .select('*')
+    .eq('provider_user_id', providerUserId)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: false })
+  if (error) return { data: [], error }
+  const samples = []
+  for (const sample of (data || [])) {
+    try {
+      const signedUrl = await getSignedStorageUrl(STORAGE_BUCKETS.providerWorkSamples, sample.image_url)
+      samples.push({ ...sample, signedUrl })
+    } catch {
+      samples.push({ ...sample, signedUrl: '' })
+    }
+  }
+  return { data: samples, error: null }
+}
+
+export async function uploadProviderWorkSample(providerUserId, file, title = '', description = '', isPublic = true) {
+  if (!providerUserId || !file) return { data: null, error: new Error('Missing user_id or file') }
+  try {
+    const result = await uploadImage(STORAGE_BUCKETS.providerWorkSamples, providerUserId, file, { compress: true })
+    if (result.error) throw result.error
+    const { data, error } = await supabase
+      .from('provider_work_samples')
+      .insert({
+        provider_user_id: providerUserId,
+        image_url: result.data.path,
+        title: title || null,
+        description: description || null,
+        caption: title || null,
+        is_public: isPublic,
+        sort_order: 0,
+      })
+      .select('*')
+      .single()
+    if (error) throw error
+    const signedUrl = await getSignedStorageUrl(STORAGE_BUCKETS.providerWorkSamples, result.data.path)
+    return { data: { ...data, signedUrl }, error: null }
+  } catch (error) {
+    return { data: null, error }
+  }
+}
+
+export async function updateProviderWorkSample(sampleId, providerUserId, updates) {
+  if (!sampleId || !providerUserId) return { data: null, error: new Error('Missing sample_id or user_id') }
+  const { data, error } = await supabase
+    .from('provider_work_samples')
+    .update(updates)
+    .eq('id', sampleId)
+    .eq('provider_user_id', providerUserId)
+    .select('*')
+    .maybeSingle()
+  return { data, error }
+}
+
+export async function deleteProviderWorkSample(sampleId, providerUserId, imagePath) {
+  if (!sampleId || !providerUserId) return { error: new Error('Missing sample_id or user_id') }
+  try {
+    if (imagePath) {
+      await deleteStorageFile(STORAGE_BUCKETS.providerWorkSamples, imagePath)
+    }
+    const { error } = await supabase
+      .from('provider_work_samples')
+      .delete()
+      .eq('id', sampleId)
+      .eq('provider_user_id', providerUserId)
+    return { error }
+  } catch (error) {
+    return { error }
+  }
+}
+
+export async function reorderProviderWorkSamples(providerUserId, sampleIds) {
+  if (!providerUserId || !sampleIds?.length) return { error: new Error('Missing user_id or sample_ids') }
+  try {
+    for (let i = 0; i < sampleIds.length; i++) {
+      await supabase
+        .from('provider_work_samples')
+        .update({ sort_order: i })
+        .eq('id', sampleIds[i])
+        .eq('provider_user_id', providerUserId)
+    }
+    return { error: null }
+  } catch (error) {
+    return { error }
+  }
+}
+
+export async function loadPublicProviderWorkSamples(providerUserId) {
+  if (!providerUserId) return { data: [], error: null }
+  const { data, error } = await supabase
+    .from('provider_work_samples')
+    .select('*')
+    .eq('provider_user_id', providerUserId)
+    .eq('is_public', true)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: false })
+  if (error) return { data: [], error }
+  const samples = []
+  for (const sample of (data || [])) {
+    try {
+      const signedUrl = await getSignedStorageUrl(STORAGE_BUCKETS.providerWorkSamples, sample.image_url)
+      samples.push({ ...sample, signedUrl })
+    } catch {
+      samples.push({ ...sample, signedUrl: '' })
+    }
+  }
+  return { data: samples, error: null }
 }
 
 export async function updateProviderProfile(userId, updates) {
