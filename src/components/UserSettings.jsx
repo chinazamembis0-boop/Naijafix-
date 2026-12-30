@@ -48,6 +48,15 @@ function UserSettings({ onBack }) {
     setLoading(false)
   }, [])
 
+  useEffect(() => {
+    if (!settings) return
+    if (settings.theme === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark')
+    } else {
+      document.documentElement.removeAttribute('data-theme')
+    }
+  }, [settings?.theme])
+
   const toggle = (section, key) => {
     setSettings((current) => {
       const next = { ...current, [section]: { ...current[section], [key]: !current[section][key] } }

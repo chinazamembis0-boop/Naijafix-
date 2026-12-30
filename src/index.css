@@ -45,6 +45,33 @@
   --font-serif: Georgia, 'Times New Roman', serif;
 }
 
+[data-theme="dark"] {
+  --nf-bg: #020617;
+  --nf-surface: #0F172A;
+  --nf-white: var(--nf-surface);
+  --nf-text: #F8FAFC;
+  --nf-text-muted: #94A3B8;
+  --nf-text-light: #CBD5E1;
+  --nf-card: #1E293B;
+  --nf-border: #334155;
+  --nf-border-light: #1E293B;
+  --nf-border-input: #475569;
+  --nf-navy-light: #1E293B;
+  --nf-purple-light: #1E293B;
+  --nf-green-light: #064E3B;
+  --nf-red-light: #450A0A;
+  --nf-blue: #BFDBFE;
+  --nf-blue-text: #93C5FD;
+  --nf-status-success-bg: #064E3B;
+  --nf-status-warning-bg: #451A03;
+  --nf-status-error-bg: #450A0A;
+  --nf-status-info-bg: #1E3A8A;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+
 html {
   scroll-behavior: smooth;
 }

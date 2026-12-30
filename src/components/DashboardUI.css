@@ -144,7 +144,7 @@
 }
 
 .dash-status-not-submitted {
-  background: #f1f5f4;
+  background: var(--nf-bg);
   color: var(--nf-text-light);
 }
 
@@ -241,7 +241,7 @@
 }
 
 .dash-btn-danger:hover:not(:disabled) {
-  background: #fff5f5;
+  background: var(--nf-red-light);
 }
 
 .dash-btn-sm {
@@ -418,7 +418,7 @@
   display: inline-block;
   padding: 3px 9px;
   border-radius: 20px;
-  background: #fff3cd;
+  background: var(--nf-yellow);
   color: #856404;
   font-size: 10px;
   font-weight: 800;
@@ -560,7 +560,7 @@
 .dash-doc-preview {
   margin-top: 12px;
   padding: 12px;
-  background: #f8faf9;
+  background: var(--nf-bg);
   border: 1px solid var(--nf-border);
   border-radius: var(--nf-radius-sm);
   text-align: center;
@@ -586,7 +586,7 @@
   align-items: center;
   gap: 8px;
   padding: 10px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 6px;
   justify-content: center;
@@ -617,7 +617,7 @@
   position: absolute;
   top: -44px;
   right: 0;
-  background: white;
+  background: var(--nf-white);
   border: 0;
   border-radius: 50%;
   width: 36px;
@@ -631,7 +631,7 @@
 }
 
 .dash-image-modal-close:hover {
-  background: #f0f0f0;
+  background: var(--nf-border-light);
 }
 
 .dash-image-modal-img {
@@ -646,7 +646,7 @@
   height: 85vh;
   border: 0;
   border-radius: var(--nf-radius-sm);
-  background: white;
+  background: var(--nf-white);
 }
 
 /* --- Admin Sidebar --- */
@@ -777,7 +777,7 @@
   font-size: 13px;
   outline: none;
   transition: border-color 0.15s;
-  background: white;
+  background: var(--nf-white);
 }
 
 .dash-form-input:focus,
@@ -1083,7 +1083,7 @@
 
 /* --- Search --- */
 .dash-search {
-  background: #F1F2F8;
+  background: var(--nf-purple-light);
   border: 1px solid var(--nf-border);
   border-radius: var(--nf-radius);
   padding: 12px 14px;
@@ -1098,7 +1098,7 @@
   border: 0;
   outline: 0;
   font-size: 13px;
-  background: #F1F2F8;
+  background: var(--nf-purple-light);
 }
 
 /* --- Dashboard Top Bar --- */

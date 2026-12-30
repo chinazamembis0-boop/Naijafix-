@@ -3,6 +3,7 @@ import { supabase, getSignedStorageUrl } from '../supabase.js'
 import { Logo } from './Logo.jsx'
 import { STORAGE_BUCKETS } from '../lib/profileTypes.js'
 import { refreshSignedUrl } from '../lib/mediaUtils.js'
+import { ImageModal } from './DashboardUI.jsx'
 
 function readProviderIdFromUrl() {
   try {
@@ -23,8 +24,11 @@ export default function ShareableProvider({ provider, onBack }) {
   const [profile, setProfile] = useState(provider || null)
 
   const [coverUrl, setCoverUrl] = useState('')
+  const [avatarUrl, setAvatarUrl] = useState('')
+  const [modalImage, setModalImage] = useState('')
 
   const coverPathRef = useRef('')
+  const avatarPathRef = useRef('')
   const samplesRef = useRef([])
   const lastRefreshRef = useRef(0)
 
@@ -69,6 +73,16 @@ export default function ShareableProvider({ provider, onBack }) {
           if (!cancelled) setCoverUrl(url)
         } catch {
           if (!cancelled) setCoverUrl('')
+        }
+      }
+
+      if (target.avatar_url) {
+        avatarPathRef.current = target.avatar_url
+        try {
+          const url = await getSignedStorageUrl('profile-photos', target.avatar_url)
+          if (!cancelled) setAvatarUrl(url)
+        } catch {
+          if (!cancelled) setAvatarUrl('')
         }
       }
 
@@ -121,6 +135,15 @@ export default function ShareableProvider({ provider, onBack }) {
       try {
         const newUrl = await refreshSignedUrl(STORAGE_BUCKETS.profilePhotos, coverPathRef.current)
         setCoverUrl(newUrl)
+      } catch {
+        // Graceful failure
+      }
+    }
+
+    if (avatarPathRef.current) {
+      try {
+        const newUrl = await refreshSignedUrl(STORAGE_BUCKETS.profilePhotos, avatarPathRef.current)
+        setAvatarUrl(newUrl)
       } catch {
         // Graceful failure
       }
@@ -203,12 +226,12 @@ export default function ShareableProvider({ provider, onBack }) {
       <main className="provider-details">
         {coverUrl && (
           <div style={{ width: '100%', height: 180, borderRadius: 12, overflow: 'hidden', marginBottom: 16 }}>
-            <img src={coverUrl} alt="Cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img src={coverUrl} alt="Cover" style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer' }} onClick={() => setModalImage(coverUrl)} />
           </div>
         )}
         <div className="large-avatar">
-          {activeProfile.avatar_url ? (
-            <img src={activeProfile.avatar_url} alt={activeProfile.business_name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
+          {avatarUrl ? (
+            <img src={avatarUrl} alt={activeProfile.business_name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%', cursor: 'pointer' }} onClick={() => setModalImage(avatarUrl)} />
           ) : (
             activeProfile.business_name?.charAt(0)?.toUpperCase() || 'P'
           )}
@@ -264,6 +287,9 @@ export default function ShareableProvider({ provider, onBack }) {
         )}
         <button className="primary-full" onClick={handleShare} style={{ marginTop: 16 }}>Share provider</button>
       </main>
+      {modalImage && (
+        <ImageModal url={modalImage} onClose={() => setModalImage('')} />
+      )}
     </div>
   )
 }

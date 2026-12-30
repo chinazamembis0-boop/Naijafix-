@@ -38,8 +38,8 @@ button {
 
 .navbar,
 .inner-header {
-  background: white;
-  border-bottom: 1px solid #e2e8e4;
+  background: var(--nf-white);
+  border-bottom: 1px solid var(--nf-border);
   padding: 18px 7%;
   display: flex;
   align-items: center;
@@ -204,7 +204,7 @@ button {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #F1F2F8;
+  background: var(--nf-purple-light);
   border: 1px solid var(--nf-border-input);
   border-radius: 12px;
   box-shadow: 0 10px 25px rgba(18, 48, 74, .08);
@@ -225,7 +225,7 @@ button {
 }
 
 .secondary-button {
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-purple);
   border: 1px solid var(--nf-purple);
 }
@@ -253,7 +253,7 @@ button {
 }
 
 .service-card {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   padding: 23px 15px;
@@ -333,7 +333,7 @@ button {
 }
 
 .trust-section div {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   padding: 24px;
@@ -370,7 +370,7 @@ footer .brand span {
 /* ADVERTISING BANNERS */
 
 .nf-ad-banner {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   overflow: hidden;
@@ -431,7 +431,7 @@ footer .brand span {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #ffffff;
+  background: var(--nf-white);
 }
 
 .nf-ad-fallback-icon {
@@ -545,7 +545,7 @@ footer .brand span {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #ffffff;
+  background: var(--nf-white);
 }
 
 .nf-ad-video-fallback img {
@@ -668,7 +668,7 @@ footer .brand span {
 
 .nf-ad-video-content {
   padding: 12px 14px;
-  background: white;
+  background: var(--nf-white);
   border-top: 1px solid var(--nf-border);
 }
 
@@ -753,10 +753,10 @@ footer .brand span {
 
 .auth-card {
   width: min(450px, 100%);
-  background: white;
+  background: var(--nf-white);
   padding: 35px;
   border-radius: 20px;
-  box-shadow: 0 15px 50px rgba(0, 0, 0, .08);
+  box-shadow: var(--shadow-md);
 }
 
 .auth-card h2 {
@@ -854,7 +854,7 @@ footer .brand span {
 }
 
 .dashboard-header {
-  background: white;
+  background: var(--nf-white);
   padding: 30px 7%;
   display: flex;
   justify-content: space-between;
@@ -877,7 +877,7 @@ footer .brand span {
   border: 1px solid var(--nf-purple);
   border-radius: 8px;
   padding: 9px 14px;
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-purple);
   font-weight: 800;
 }
@@ -915,7 +915,7 @@ footer .brand span {
 .dashboard-search {
   max-width: 900px;
   margin: 25px auto;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border-input);
   border-radius: 12px;
   padding: 14px 18px;
@@ -965,7 +965,7 @@ footer .brand span {
 }
 
 .dashboard-services button {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 12px;
   padding: 18px 8px;
@@ -979,7 +979,7 @@ footer .brand span {
 }
 
 .empty-box {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   padding: 35px;
@@ -1016,7 +1016,7 @@ footer .brand span {
 }
 
 .rider-vehicle input {
-  background: #f1f2f8;
+  background: var(--nf-border-input);
   color: var(--nf-text);
   font-weight: 700;
 }
@@ -1032,7 +1032,7 @@ footer .brand span {
   padding: 18px;
   border: 2px dashed var(--nf-purple);
   border-radius: 15px;
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-purple);
   font-size: 17px;
   font-weight: 800;
@@ -1048,7 +1048,7 @@ footer .brand span {
   padding: 12px;
   border: 1px solid var(--nf-border);
   border-radius: 15px;
-  background: white;
+  background: var(--nf-white);
   text-align: center;
 }
 
@@ -1069,7 +1069,7 @@ footer .brand span {
   padding: 18px;
   border: 1px solid var(--nf-border);
   border-radius: 15px;
-  background: white;
+  background: var(--nf-white);
 }
 
 .rider-id-section h3 {
@@ -1142,7 +1142,7 @@ footer .brand span {
   padding: 16px;
   border: 1px solid var(--nf-border);
   border-radius: 15px;
-  background: white;
+  background: var(--nf-white);
 }
 
 .rider-verification-icon {
@@ -1191,7 +1191,7 @@ footer .brand span {
   left: 0;
   right: 0;
   bottom: 0;
-  background: white;
+  background: var(--nf-white);
   border-top: 1px solid var(--nf-border-input);
   padding: 10px;
   display: flex;
@@ -1248,7 +1248,7 @@ select:focus-visible {
   justify-content: space-between;
   gap: 15px;
   padding: 16px 18px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 12px;
 }
@@ -1290,7 +1290,7 @@ select:focus-visible {
 .provider-card {
   width: 100%;
   text-align: left;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   padding: 20px;
@@ -1355,7 +1355,7 @@ select:focus-visible {
 .stats-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   margin: 30px 0;
@@ -1385,7 +1385,7 @@ select:focus-visible {
 .profile-card,
 .booking-card,
 .notification-card {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   padding: 25px;
@@ -1399,7 +1399,7 @@ select:focus-visible {
 }
 
 .request-form {
-  background: white;
+  background: var(--nf-white);
   padding: 25px;
   border-radius: 15px;
   border: 1px solid var(--nf-border);
@@ -1418,7 +1418,7 @@ select:focus-visible {
 
 .booking-status {
   display: inline-block;
-  background: #fff4d6;
+  background: var(--nf-yellow);
   color: #8a6500;
   padding: 5px 9px;
   border-radius: 20px;
@@ -1511,7 +1511,7 @@ select:focus-visible {
 
 .logout-button {
   border: 1px solid var(--nf-red);
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-red);
   padding: 13px 30px;
   border-radius: 9px;
@@ -1531,7 +1531,7 @@ select:focus-visible {
 
 .request-summary div {
   padding: 15px 12px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 12px;
   text-align: center;
@@ -1573,7 +1573,7 @@ select:focus-visible {
 }
 
 .booking-card > div:last-child button:last-child {
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-red);
   border: 1px solid var(--nf-red-light);
 }
@@ -1583,7 +1583,7 @@ select:focus-visible {
 }
 
 .feature-panel {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   padding: 20px;
@@ -1735,7 +1735,7 @@ select:focus-visible {
 .doc-preview {
   margin-top: 15px;
   padding: 15px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 12px;
   text-align: center;
@@ -1782,7 +1782,7 @@ select:focus-visible {
   padding: 8px 14px;
   border: 1px solid #d94a4a;
   border-radius: 8px;
-  background: white;
+  background: var(--nf-white);
   color: #c22f2f;
   font-weight: 800;
 }
@@ -1800,7 +1800,7 @@ select:focus-visible {
 }
 
 .modal-content {
-  background: white;
+  background: var(--nf-white);
   border-radius: 16px;
   max-width: 900px;
   width: 100%;
@@ -1922,7 +1922,7 @@ select:focus-visible {
 }
 
 .button-row button:last-child {
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-red);
   border: 1px solid var(--nf-red-light);
 }
@@ -1934,7 +1934,7 @@ select:focus-visible {
 /* PROFESSIONAL CARDS */
 
 .professional-card {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   padding: 25px;
@@ -1977,7 +1977,7 @@ select:focus-visible {
 }
 
 .professional-actions .secondary {
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-purple);
   border: 1px solid var(--nf-purple);
 }
@@ -1987,7 +1987,7 @@ select:focus-visible {
 }
 
 .professional-actions .danger {
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-red);
   border: 1px solid var(--nf-red-light);
 }
@@ -2092,7 +2092,7 @@ select:focus-visible {
 
 .admin-verification-card,
 .admin-report-card {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   padding: 22px;
@@ -2178,7 +2178,7 @@ select:focus-visible {
   display: inline-block;
   padding: 4px 10px;
   border-radius: 20px;
-  background: #fff3cd;
+  background: var(--nf-yellow);
   color: #856404;
   font-size: 12px;
   font-weight: 800;
@@ -2188,7 +2188,7 @@ select:focus-visible {
 .rejection-details,
 .pending-details,
 .approved-details {
-  background: #f8faf9;
+  background: var(--nf-bg);
   border: 1px solid #e2e8e4;
   border-radius: 10px;
   padding: 14px;
@@ -2208,7 +2208,7 @@ select:focus-visible {
   align-items: center;
   gap: 10px;
   padding: 12px;
-  background: #f8faf9;
+  background: var(--nf-bg);
   border: 1px solid #e2e8e4;
   border-radius: 8px;
   margin-top: 8px;
@@ -2237,7 +2237,7 @@ select:focus-visible {
 }
 
 .dashboard-footer-actions button:first-child {
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-purple);
   border: 1px solid var(--nf-purple);
 }
@@ -2411,7 +2411,7 @@ select:focus-visible {
 }
 
 .chat-header {
-  background: white;
+  background: var(--nf-white);
   border-bottom: 1px solid #e2e8e4;
   padding: 14px 18px;
   display: flex;
@@ -2500,7 +2500,7 @@ select:focus-visible {
 
 .chat-message.received {
   align-self: flex-start;
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-text);
   border: 1px solid #e2e8e4;
   border-bottom-left-radius: 4px;
@@ -2522,7 +2522,7 @@ select:focus-visible {
 }
 
 .chat-composer {
-  background: white;
+  background: var(--nf-white);
   border-top: 1px solid #e2e8e4;
   padding: 10px 14px;
   padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
@@ -2558,7 +2558,7 @@ select:focus-visible {
 }
 
 .chat-composer .photo-button {
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-purple);
   border: 1px solid var(--nf-border);
 }
@@ -2570,7 +2570,7 @@ select:focus-visible {
 
 .chat-photo-preview {
   padding: 10px 14px;
-  background: white;
+  background: var(--nf-white);
   border-top: 1px solid #e2e8e4;
   display: flex;
   align-items: center;
@@ -2599,7 +2599,7 @@ select:focus-visible {
   align-items: center;
   gap: 12px;
   padding: 14px 18px;
-  background: white;
+  background: var(--nf-white);
   border-bottom: 1px solid #e2e8e4;
   cursor: pointer;
   text-align: left;
@@ -2701,7 +2701,7 @@ select:focus-visible {
   object-fit: contain;
   border-radius: 12px;
   cursor: pointer;
-  background: #f8fafc;
+  background: var(--nf-bg);
 }
 
 .chat-image-loading {
@@ -2737,7 +2737,7 @@ select:focus-visible {
   position: absolute;
   top: 16px;
   right: 16px;
-  background: white;
+  background: var(--nf-white);
   border: 0;
   border-radius: 50%;
   width: 36px;
@@ -2759,7 +2759,7 @@ select:focus-visible {
 }
 
 .dash-image-modal-content {
-  background: white;
+  background: var(--nf-white);
   border-radius: 10px;
   padding: 20px;
   max-width: 90vw;
@@ -2774,7 +2774,7 @@ select:focus-visible {
   position: absolute;
   top: 12px;
   right: 12px;
-  background: white;
+  background: var(--nf-white);
   border: 0;
   border-radius: 50%;
   width: 32px;
@@ -2809,7 +2809,7 @@ select:focus-visible {
 }
 
 .nf-category-card {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   padding: 20px 15px;
@@ -2846,7 +2846,7 @@ select:focus-visible {
   height: 140px;
   overflow: hidden;
   position: relative;
-  background: #f8fafc;
+  background: var(--nf-bg);
   border-radius: 12px;
   margin-bottom: 4px;
 }
@@ -2873,7 +2873,7 @@ select:focus-visible {
   display: block;
   width: 100%;
   padding: 14px;
-  background: white;
+  background: var(--nf-white);
   border: 2px solid var(--nf-purple);
   border-radius: 12px;
   color: var(--nf-purple);
@@ -2913,7 +2913,7 @@ select:focus-visible {
 .nf-category-chip {
   flex-shrink: 0;
   padding: 8px 16px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 20px;
   font-size: 13px;
@@ -2945,7 +2945,7 @@ select:focus-visible {
   align-items: center;
   gap: 14px;
   padding: 14px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 12px;
   text-align: left;
@@ -3123,7 +3123,7 @@ select:focus-visible {
 }
 
 .nf-restaurant-card {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 15px;
   overflow: hidden;
@@ -3362,7 +3362,7 @@ select:focus-visible {
   display: flex;
   gap: 12px;
   padding: 12px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 12px;
 }
@@ -3385,7 +3385,7 @@ select:focus-visible {
 }
 
 .nf-menu-item-popular {
-  background: #fef3c7;
+  background: var(--nf-yellow);
   color: #92400e;
   font-size: 10px;
   font-weight: 800;
@@ -3457,7 +3457,7 @@ select:focus-visible {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: white;
+  background: var(--nf-white);
   border-radius: 20px;
   padding: 4px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
@@ -3501,7 +3501,7 @@ select:focus-visible {
   justify-content: space-between;
   gap: 12px;
   padding: 14px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 12px;
 }
@@ -3558,7 +3558,7 @@ select:focus-visible {
 }
 
 .nf-cart-summary {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 12px;
   padding: 16px;
@@ -3680,7 +3680,7 @@ select:focus-visible {
 .nf-order-tab {
   flex-shrink: 0;
   padding: 8px 16px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 20px;
   font-size: 13px;
@@ -3703,7 +3703,7 @@ select:focus-visible {
 }
 
 .nf-order-card {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 12px;
   padding: 16px;
@@ -3729,7 +3729,7 @@ select:focus-visible {
 }
 
 .nf-order-status--pending {
-  background: #fef3c7;
+  background: var(--nf-yellow);
   color: #92400e;
 }
 
@@ -3810,7 +3810,7 @@ select:focus-visible {
 
 .nf-service-toggle {
   padding: 8px 14px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 20px;
   font-size: 12px;
@@ -3848,7 +3848,7 @@ select:focus-visible {
 }
 
 .nf-restaurant-image-card {
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: 12px;
   padding: 16px;
@@ -4046,7 +4046,7 @@ select:focus-visible {
 }
 
 .auth-method-tabs button.active {
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-purple);
   box-shadow: 0 1px 3px rgba(15, 23, 42, .1);
 }
@@ -4068,7 +4068,7 @@ select:focus-visible {
   padding: 12px 8px;
   border: 1px solid var(--nf-border-input);
   border-radius: 9px;
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-text);
   font: inherit;
   font-size: 14px;
@@ -4097,7 +4097,7 @@ select:focus-visible {
   padding: 12px 10px;
   border: 1px solid var(--nf-border-input);
   border-radius: 9px;
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-text);
   font: inherit;
   font-size: 15px;
@@ -4126,7 +4126,7 @@ select:focus-visible {
   height: 18px;
   object-fit: contain;
   border-radius: 3px;
-  background: #ffffff;
+  background: var(--nf-white);
   box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
   vertical-align: middle;
 }
@@ -4167,7 +4167,7 @@ select:focus-visible {
   z-index: 100;
   width: 360px;
   max-width: calc(100vw - 24px);
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border-input);
   border-radius: 14px;
   box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
@@ -4205,7 +4205,7 @@ select:focus-visible {
 
 .country-picker-close:hover,
 .country-picker-close:focus-visible {
-  background: #e8eaf0;
+  background: var(--nf-border-light);
   color: var(--nf-text);
 }
 
@@ -4288,7 +4288,7 @@ select:focus-visible {
 }
 
 .country-item.selected {
-  background: #f3f0ff;
+  background: var(--nf-purple-light);
   color: var(--nf-purple);
 }
 
@@ -4391,7 +4391,7 @@ select:focus-visible {
   margin: 12px 0 0;
   padding: 10px 12px;
   border-radius: 9px;
-  background: #fef2f2;
+  background: var(--nf-red-light);
   color: #b91c1c;
   font-size: 13px;
   line-height: 1.45;
@@ -4746,7 +4746,7 @@ select:focus-visible {
   gap: 3px;
   margin: 18px 0;
   padding: 15px 17px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: var(--nf-radius);
 }
@@ -4814,7 +4814,7 @@ select:focus-visible {
 .nf-checkout-section {
   margin: 20px 0;
   padding: 17px;
-  background: white;
+  background: var(--nf-white);
   border: 1px solid var(--nf-border);
   border-radius: var(--nf-radius);
 }
@@ -5002,7 +5002,7 @@ select:focus-visible {
   justify-content: center;
   width: 28px;
   height: 28px;
-  background: white;
+  background: var(--nf-white);
   border: 2px solid var(--nf-border);
   border-radius: 50%;
   font-size: 12px;
@@ -5057,7 +5057,7 @@ select:focus-visible {
   width: 100%;
   margin-top: 18px;
   padding: 13px;
-  background: white;
+  background: var(--nf-white);
   color: var(--nf-red);
   font-size: 14px;
   font-weight: 800;
@@ -5162,7 +5162,7 @@ select:focus-visible {
 
 /* IMAGE AD CAROUSEL */
 .nf-image-ad-carousel { position: relative; width: 100%; max-width: 900px; margin: 0 auto; }
-.nf-image-ad-viewport { width: 100%; aspect-ratio: 4 / 5; max-height: 70vh; background: #f3f4f6; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 12px; }
+.nf-image-ad-viewport { width: 100%; aspect-ratio: 4 / 5; max-height: 70vh; background: var(--nf-bg); display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 12px; }
 .nf-image-ad-viewport img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .nf-image-ad-prev, .nf-image-ad-next { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.5); color: white; border: none; font-size: 24px; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
 .nf-image-ad-prev { left: 8px; }
