@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react'
+import { ImageModal } from './DashboardUI.jsx'
 
 function PortfolioEditor({ samples = [], onUpload, onUpdate, onDelete, onReorder, uploading = false }) {
   const [editingId, setEditingId] = useState(null)
@@ -7,6 +8,7 @@ function PortfolioEditor({ samples = [], onUpload, onUpdate, onDelete, onReorder
   const [editPublic, setEditPublic] = useState(true)
   const fileInputRef = useRef(null)
   const [dragIndex, setDragIndex] = useState(null)
+  const [modalImage, setModalImage] = useState('')
 
   const startEdit = (sample) => {
     setEditingId(sample.id)
@@ -101,12 +103,13 @@ function PortfolioEditor({ samples = [], onUpload, onUpdate, onDelete, onReorder
               }}
             >
               {sample.signedUrl || sample.url ? (
-                <img
-                  src={sample.signedUrl || sample.url}
-                  alt={sample.title || sample.caption || 'Work sample'}
-                  style={{ width: '100%', height: 160, objectFit: 'cover' }}
-                  loading="lazy"
-                />
+                  <img
+                    src={sample.signedUrl || sample.url}
+                    alt={sample.title || sample.caption || 'Work sample'}
+                    style={{ width: '100%', height: 160, objectFit: 'cover', cursor: 'pointer' }}
+                    loading="lazy"
+                    onClick={() => setModalImage(sample.signedUrl || sample.url)}
+                  />
               ) : (
                 <div style={{ width: '100%', height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--nf-bg)', color: 'var(--nf-text-muted)', fontSize: 24 }}>
                   📷
@@ -181,6 +184,9 @@ function PortfolioEditor({ samples = [], onUpload, onUpdate, onDelete, onReorder
             </div>
           ))}
         </div>
+      )}
+      {modalImage && (
+        <ImageModal url={modalImage} onClose={() => setModalImage('')} />
       )}
     </div>
   )

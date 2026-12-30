@@ -10,6 +10,7 @@ import {
   SectionHeader,
   DashboardShell,
   TopBar,
+  ImageModal,
 } from './DashboardUI.jsx'
 import { Logo } from './Logo.jsx'
 import { STORAGE_BUCKETS, NIGERIAN_STATES, LOCATION_COUNTRIES, formatReadablePlace, getRoleLabel, getRoleIcon, buildLocationLabel } from '../lib/profileTypes.js'
@@ -55,6 +56,7 @@ function CustomerProfile({ user, onBack, onLogout, ReportForm, setPage }) {
   const [photoLoading, setPhotoLoading] = useState(false)
   const [coverUrl, setCoverUrl] = useState('')
   const [coverLoading, setCoverLoading] = useState(false)
+  const [modalImage, setModalImage] = useState('')
   const [galleryPhotos, setGalleryPhotos] = useState([])
   const [galleryLoading, setGalleryLoading] = useState(false)
   const [galleryUploading, setGalleryUploading] = useState(false)
@@ -502,7 +504,9 @@ function CustomerProfile({ user, onBack, onLogout, ReportForm, setPage }) {
         <DashboardCard>
           <div className="dash-profile-header">
             <div className="dash-profile-avatar">
-              {avatarUrl ? <img src={avatarUrl} alt="Profile" /> : displayName.charAt(0).toUpperCase()}
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="Profile" style={{ cursor: 'pointer' }} onClick={() => setModalImage(avatarUrl)} />
+              ) : displayName.charAt(0).toUpperCase()}
             </div>
             <div className="dash-profile-info">
               <h3>{displayName}</h3>
@@ -528,7 +532,7 @@ function CustomerProfile({ user, onBack, onLogout, ReportForm, setPage }) {
             }}
           >
             {coverUrl ? (
-              <img src={coverUrl} alt="Cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img src={coverUrl} alt="Cover" style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer' }} onClick={() => setModalImage(coverUrl)} />
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'rgba(255,255,255,0.6)', fontSize: 14 }}>
                 No cover photo
@@ -553,7 +557,7 @@ function CustomerProfile({ user, onBack, onLogout, ReportForm, setPage }) {
           <SectionHeader label="PROFILE PHOTO" title="Profile picture" />
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 12 }}>
             <div style={{ width: 80, height: 80, borderRadius: '50%', overflow: 'hidden', border: '2px solid var(--nf-border)', background: 'var(--nf-bg)', flexShrink: 0 }}>
-              {avatarUrl ? <img src={avatarUrl} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', fontSize: 32 }}>{displayName.charAt(0).toUpperCase()}</div>}
+              {avatarUrl ? <img src={avatarUrl} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer' }} onClick={() => setModalImage(avatarUrl)} /> : <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', fontSize: 32 }}>{displayName.charAt(0).toUpperCase()}</div>}
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <label className="dash-btn dash-btn-outline dash-btn-sm" style={{ margin: 0 }}>
@@ -798,6 +802,9 @@ function CustomerProfile({ user, onBack, onLogout, ReportForm, setPage }) {
           Log out
         </button>
       </main>
+      {modalImage && (
+        <ImageModal url={modalImage} onClose={() => setModalImage('')} />
+      )}
     </div>
   )
 }

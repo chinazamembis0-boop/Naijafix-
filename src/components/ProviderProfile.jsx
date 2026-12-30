@@ -10,6 +10,7 @@ import {
   SectionHeader,
   DashboardShell,
   TopBar,
+  ImageModal,
 } from './DashboardUI.jsx'
 import { Logo } from './Logo.jsx'
 import { STORAGE_BUCKETS, NIGERIAN_STATES, LOCATION_COUNTRIES, formatReadablePlace, getRoleLabel, getRoleIcon, buildLocationLabel } from '../lib/profileTypes.js'
@@ -55,6 +56,7 @@ function ProviderProfile({ user, onBack, onLogout, setPage }) {
   const [photoLoading, setPhotoLoading] = useState(false)
   const [coverUrl, setCoverUrl] = useState('')
   const [coverLoading, setCoverLoading] = useState(false)
+  const [modalImage, setModalImage] = useState('')
   const [portfolioSamples, setPortfolioSamples] = useState([])
   const [portfolioLoading, setPortfolioLoading] = useState(false)
   const [portfolioUploading, setPortfolioUploading] = useState(false)
@@ -421,7 +423,7 @@ function ProviderProfile({ user, onBack, onLogout, setPage }) {
         <DashboardCard>
           <div className="dash-profile-header">
             <div className="dash-profile-avatar">
-              {avatarUrl ? <img src={avatarUrl} alt="Profile" /> : displayName.charAt(0).toUpperCase()}
+              {avatarUrl ? <img src={avatarUrl} alt="Profile" style={{ cursor: 'pointer' }} onClick={() => setModalImage(avatarUrl)} /> : displayName.charAt(0).toUpperCase()}
             </div>
             <div className="dash-profile-info">
               <h3>{displayName}</h3>
@@ -447,7 +449,7 @@ function ProviderProfile({ user, onBack, onLogout, setPage }) {
             }}
           >
             {coverUrl ? (
-              <img src={coverUrl} alt="Cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img src={coverUrl} alt="Cover" style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer' }} onClick={() => setModalImage(coverUrl)} />
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'rgba(255,255,255,0.6)', fontSize: 14 }}>
                 No cover photo
@@ -688,6 +690,9 @@ function ProviderProfile({ user, onBack, onLogout, setPage }) {
           Log out
         </button>
       </main>
+      {modalImage && (
+        <ImageModal url={modalImage} onClose={() => setModalImage('')} />
+      )}
     </div>
   )
 }

@@ -54,12 +54,12 @@ const PrivacyPolicy = lazy(() => import('./components/PolicyPages.jsx').then(m =
 const CancellationPolicy = lazy(() => import('./components/PolicyPages.jsx').then(m => ({ default: m.CancellationPolicy })))
 const AcceptableUsePolicy = lazy(() => import('./components/PolicyPages.jsx').then(m => ({ default: m.AcceptableUsePolicy })))
 const DisputePolicy = lazy(() => import('./components/PolicyPages.jsx').then(m => ({ default: m.DisputePolicy })))
-const UserSettings = lazy(() => import('./components/UserSettings.jsx'))
-const AccountManagement = lazy(() => import('./components/AccountManagement.jsx'))
-const UnifiedOnboarding = lazy(() => import('./components/UnifiedOnboarding.jsx'))
-const VerificationFlow = lazy(() => import('./components/VerificationFlow.jsx'))
-const PrivacySharing = lazy(() => import('./components/PrivacySharing.jsx'))
-const ProfileCompletion = lazy(() => import('./components/ProfileCompletion.jsx'))
+const UserSettings = lazy(() => import('./components/UserSettings.jsx').then(m => ({ default: m.UserSettings })))
+const AccountManagement = lazy(() => import('./components/AccountManagement.jsx').then(m => ({ default: m.AccountManagement })))
+const UnifiedOnboarding = lazy(() => import('./components/UnifiedOnboarding.jsx').then(m => ({ default: m.UnifiedOnboarding })))
+const VerificationFlow = lazy(() => import('./components/VerificationFlow.jsx').then(m => ({ default: m.VerificationFlow })))
+const PrivacySharing = lazy(() => import('./components/PrivacySharing.jsx').then(m => ({ default: m.PrivacySharing })))
+const ProfileCompletion = lazy(() => import('./components/ProfileCompletion.jsx').then(m => ({ default: m.ProfileCompletion })))
 
 const defaultServices = allServices
 
