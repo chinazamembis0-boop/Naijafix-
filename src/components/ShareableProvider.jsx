@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { supabase, getSignedStorageUrl } from '../supabase.js'
 import { Logo } from './Logo.jsx'
+import { STORAGE_BUCKETS } from '../lib/profileTypes.js'
+import { refreshSignedUrl } from '../lib/mediaUtils.js'
 
 function readProviderIdFromUrl() {
   try {
@@ -19,6 +21,12 @@ export default function ShareableProvider({ provider, onBack }) {
   const [reviews, setReviews] = useState([])
   const [loading, setLoading] = useState(true)
   const [profile, setProfile] = useState(provider || null)
+
+  const [coverUrl, setCoverUrl] = useState('')
+
+  const coverPathRef = useRef('')
+  const samplesRef = useRef([])
+  const lastRefreshRef = useRef(0)
 
   useEffect(() => {
     let cancelled = false
@@ -53,9 +61,20 @@ export default function ShareableProvider({ provider, onBack }) {
         setProfile(target)
       }
 
+      // Generate signed URL for cover image
+      if (target.cover_image_url) {
+        coverPathRef.current = target.cover_image_url
+        try {
+          const url = await getSignedStorageUrl('profile-photos', target.cover_image_url)
+          if (!cancelled) setCoverUrl(url)
+        } catch {
+          if (!cancelled) setCoverUrl('')
+        }
+      }
+
       try {
-        const [samplesRes, packagesRes, reviewsRes] = await Promise([
-          supabase.from('provider_work_samples').select('*').eq('provider_user_id', target.user_id).order('created_at', { ascending: false }),
+        const [samplesRes, packagesRes, reviewsRes] = await Promise.all([
+          supabase.from('provider_work_samples').select('*').eq('provider_user_id', target.user_id).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
           supabase.from('service_packages').select('*').eq('provider_user_id', target.user_id),
           supabase.from('reviews').select('*').eq('provider_user_id', target.user_id).order('created_at', { ascending: false }).limit(10),
         ])
@@ -71,6 +90,7 @@ export default function ShareableProvider({ provider, onBack }) {
         }
 
         if (!cancelled) {
+          samplesRef.current = samplesRes.data || []
           setSamples(signedSamples)
           setPackages(packagesRes.data || [])
           setReviews(reviewsRes.data || [])
@@ -90,6 +110,51 @@ export default function ShareableProvider({ provider, onBack }) {
       cancelled = true
     }
   }, [provider, provider?.user_id])
+
+  // Auto-refresh signed URLs before they expire (1 hour) and when returning to the app
+  const refreshAllUrls = useCallback(async () => {
+    const now = Date.now()
+    if (now - lastRefreshRef.current < 2 * 60 * 1000) return
+    lastRefreshRef.current = now
+
+    if (coverPathRef.current) {
+      try {
+        const newUrl = await refreshSignedUrl(STORAGE_BUCKETS.profilePhotos, coverPathRef.current)
+        setCoverUrl(newUrl)
+      } catch {
+        // Graceful failure
+      }
+    }
+
+    const refreshed = await Promise.all(
+      samplesRef.current.map(async (sample) => {
+        try {
+          const newUrl = await refreshSignedUrl(STORAGE_BUCKETS.providerWorkSamples, sample.image_url)
+          return { ...sample, signedUrl: newUrl }
+        } catch {
+          return sample
+        }
+      })
+    )
+    setSamples(refreshed)
+  }, [])
+
+  useEffect(() => {
+    const interval = setInterval(refreshAllUrls, 50 * 60 * 1000)
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshAllUrls()
+      }
+    }
+
+    window.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [refreshAllUrls])
 
   const activeProfile = profile
 
@@ -136,6 +201,11 @@ export default function ShareableProvider({ provider, onBack }) {
         <Logo size="small" showTagline={false} />
       </header>
       <main className="provider-details">
+        {coverUrl && (
+          <div style={{ width: '100%', height: 180, borderRadius: 12, overflow: 'hidden', marginBottom: 16 }}>
+            <img src={coverUrl} alt="Cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          </div>
+        )}
         <div className="large-avatar">
           {activeProfile.avatar_url ? (
             <img src={activeProfile.avatar_url} alt={activeProfile.business_name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
@@ -168,12 +238,13 @@ export default function ShareableProvider({ provider, onBack }) {
         )}
         {samples.length > 0 && (
           <section className="details-card">
-            <h3>Work samples</h3>
+            <h3>Portfolio</h3>
             <div className="sample-grid">
               {samples.map((s) => (
-                <div key={s.id}>
-                  {s.signedUrl ? <img src={s.signedUrl} alt={s.caption || 'Work sample'} loading="lazy" /> : null}
-                  {s.caption && <p>{s.caption}</p>}
+                <div key={s.id} style={{ background: 'var(--nf-bg)', borderRadius: 10, overflow: 'hidden' }}>
+                  {s.signedUrl ? <img src={s.signedUrl} alt={s.title || s.caption || 'Work sample'} loading="lazy" style={{ width: '100%', height: 160, objectFit: 'cover' }} /> : null}
+                  {(s.title || s.caption) && <p style={{ margin: '8px 12px 4px', fontWeight: 600, fontSize: 13 }}>{s.title || s.caption}</p>}
+                  {s.description && <p style={{ margin: '0 12px 8px', fontSize: 12, color: 'var(--nf-text-muted)' }}>{s.description}</p>}
                 </div>
               ))}
             </div>

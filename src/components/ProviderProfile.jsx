@@ -1,4 +1,4 @@
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react'
 import { supabase, getSignedStorageUrl, uploadPrivateFile } from '../supabase.js'
 import {
   DashboardCard,
@@ -23,6 +23,18 @@ import {
   formatVerificationStatus,
 } from '../lib/profileUtils.js'
 import { requestBrowserLocation } from '../lib/profileUtils.js'
+import { PhotoGallery } from './PhotoGallery.jsx'
+import { PortfolioEditor } from './PortfolioEditor.jsx'
+import {
+  uploadCoverPhoto,
+  removeCoverPhoto,
+  loadProviderWorkSamples,
+  uploadProviderWorkSample,
+  updateProviderWorkSample,
+  deleteProviderWorkSample,
+  reorderProviderWorkSamples,
+} from '../lib/profileUtils.js'
+import { validateImageFile, refreshSignedUrl } from '../lib/mediaUtils.js'
 
 function OsmAttribution() {
   return (
@@ -41,7 +53,17 @@ function ProviderProfile({ user, onBack, onLogout, setPage }) {
   const [loading, setLoading] = useState(true)
   const [avatarUrl, setAvatarUrl] = useState('')
   const [photoLoading, setPhotoLoading] = useState(false)
+  const [coverUrl, setCoverUrl] = useState('')
+  const [coverLoading, setCoverLoading] = useState(false)
+  const [portfolioSamples, setPortfolioSamples] = useState([])
+  const [portfolioLoading, setPortfolioLoading] = useState(false)
+  const [portfolioUploading, setPortfolioUploading] = useState(false)
   const [providerVerification, setProviderVerification] = useState(null)
+
+  const avatarPathRef = useRef('')
+  const coverPathRef = useRef('')
+  const portfolioRef = useRef([])
+  const lastRefreshRef = useRef(0)
 
   useEffect(() => {
     const loadData = async () => {
@@ -57,11 +79,20 @@ function ProviderProfile({ user, onBack, onLogout, setPage }) {
         console.error('Failed to load provider profile:', providerRes.error)
       } else {
         setProviderProfile(providerRes.data || null)
+        avatarPathRef.current = providerRes.data?.avatar_url || ''
+        coverPathRef.current = providerRes.data?.cover_image_url || ''
         if (providerRes.data?.avatar_url) {
           try {
             setAvatarUrl(await getProfilePhotoUrl(STORAGE_BUCKETS.profilePhotos, providerRes.data.avatar_url))
           } catch {
             setAvatarUrl('')
+          }
+        }
+        if (providerRes.data?.cover_image_url) {
+          try {
+            setCoverUrl(await getProfilePhotoUrl(STORAGE_BUCKETS.profilePhotos, providerRes.data.cover_image_url))
+          } catch {
+            setCoverUrl('')
           }
         }
       }
@@ -74,6 +105,73 @@ function ProviderProfile({ user, onBack, onLogout, setPage }) {
     }
     loadData()
   }, [user])
+
+  // Load portfolio samples
+  useEffect(() => {
+    const loadPortfolio = async () => {
+      if (!user?.user_id) return
+      setPortfolioLoading(true)
+      const { data } = await loadProviderWorkSamples(user.user_id)
+      setPortfolioSamples(data || [])
+      portfolioRef.current = data || []
+      setPortfolioLoading(false)
+    }
+    loadPortfolio()
+  }, [user])
+
+  // Auto-refresh signed URLs before they expire (1 hour) and when returning to the app
+  const refreshAllUrls = useCallback(async () => {
+    const now = Date.now()
+    if (now - lastRefreshRef.current < 2 * 60 * 1000) return
+    lastRefreshRef.current = now
+
+    if (avatarPathRef.current) {
+      try {
+        const newUrl = await refreshSignedUrl(STORAGE_BUCKETS.profilePhotos, avatarPathRef.current)
+        setAvatarUrl(newUrl)
+      } catch {
+        // Graceful failure
+      }
+    }
+
+    if (coverPathRef.current) {
+      try {
+        const newUrl = await refreshSignedUrl(STORAGE_BUCKETS.profilePhotos, coverPathRef.current)
+        setCoverUrl(newUrl)
+      } catch {
+        // Graceful failure
+      }
+    }
+
+    const refreshed = await Promise.all(
+      portfolioRef.current.map(async (sample) => {
+        try {
+          const newUrl = await refreshSignedUrl(STORAGE_BUCKETS.providerWorkSamples, sample.image_url)
+          return { ...sample, signedUrl: newUrl }
+        } catch {
+          return sample
+        }
+      })
+    )
+    setPortfolioSamples(refreshed)
+  }, [])
+
+  useEffect(() => {
+    const interval = setInterval(refreshAllUrls, 50 * 60 * 1000)
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshAllUrls()
+      }
+    }
+
+    window.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [refreshAllUrls])
 
   const updatePhoto = async (file) => {
     if (!file || !user?.user_id) return
@@ -105,9 +203,83 @@ function ProviderProfile({ user, onBack, onLogout, setPage }) {
       alert('Could not remove profile photo: ' + error.message)
     } else {
       setAvatarUrl('')
-      setProviderProfile((current) => ({ ...current, avatar_url: null }))
+      setProvider((current) => ({ ...current, avatar_url: null }))
     }
     setPhotoLoading(false)
+  }
+
+  const handleCoverUpload = async (file) => {
+    if (!file) return
+    const validation = validateImageFile(file)
+    if (!validation.ok) {
+      alert(validation.error)
+      return
+    }
+    setCoverLoading(true)
+    const { data, error } = await uploadCoverPhoto(user.user_id, file, 'providers', 'cover_image_url')
+    if (error) {
+      alert('Could not upload cover photo: ' + error.message)
+    } else {
+      setCoverUrl(data?.cover_signed_url || '')
+      setProvider((current) => ({ ...current, cover_image_url: data?.cover_image_url }))
+    }
+    setCoverLoading(false)
+  }
+
+  const handleCoverRemove = async () => {
+    setCoverLoading(true)
+    const { error } = await removeCoverPhoto(user.user_id, 'providers', 'cover_image_url')
+    if (error) {
+      alert('Could not remove cover photo: ' + error.message)
+    } else {
+      setCoverUrl('')
+      setProvider((current) => ({ ...current, cover_image_url: null }))
+    }
+    setCoverLoading(false)
+  }
+
+  const handlePortfolioUpload = async (file) => {
+    if (!file) return
+    const validation = validateImageFile(file)
+    if (!validation.ok) {
+      alert(validation.error)
+      return
+    }
+    setPortfolioUploading(true)
+    const { data, error } = await uploadProviderWorkSample(user.user_id, file, '', '', true)
+    if (error) {
+      alert('Could not upload work sample: ' + error.message)
+    } else {
+      setPortfolioSamples((current) => [...current, data])
+    }
+    setPortfolioUploading(false)
+  }
+
+  const handlePortfolioUpdate = async (sampleId, updates) => {
+    const { data, error } = await updateProviderWorkSample(sampleId, user.user_id, updates)
+    if (error) {
+      alert('Could not update work sample: ' + error.message)
+    } else {
+      setPortfolioSamples((current) =>
+        current.map((s) => (s.id === sampleId ? { ...s, ...data } : s))
+      )
+    }
+  }
+
+  const handlePortfolioDelete = async (sample) => {
+    if (!window.confirm('Delete this work sample?')) return
+    const { error } = await deleteProviderWorkSample(sample.id, user.user_id, sample.image_url)
+    if (error) {
+      alert('Could not delete work sample: ' + error.message)
+    } else {
+      setPortfolioSamples((current) => current.filter((s) => s.id !== sample.id))
+    }
+  }
+
+  const handlePortfolioReorder = async (orderedIds) => {
+    await reorderProviderWorkSamples(user.user_id, orderedIds)
+    const { data } = await loadProviderWorkSamples(user.user_id)
+    setPortfolioSamples(data || [])
   }
 
   const [editing, setEditing] = useState(false)
@@ -259,6 +431,77 @@ function ProviderProfile({ user, onBack, onLogout, setPage }) {
             </div>
           </div>
         </DashboardCard>
+
+        {/* Cover Photo */}
+        <DashboardCard>
+          <SectionHeader label="COVER PHOTO" title="Cover photo" />
+          <div
+            style={{
+              position: 'relative',
+              width: '100%',
+              height: 160,
+              borderRadius: 12,
+              overflow: 'hidden',
+              background: 'linear-gradient(135deg, var(--nf-navy), var(--nf-indigo))',
+              marginBottom: 12,
+            }}
+          >
+            {coverUrl ? (
+              <img src={coverUrl} alt="Cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'rgba(255,255,255,0.6)', fontSize: 14 }}>
+                No cover photo
+              </div>
+            )}
+            <div style={{ position: 'absolute', bottom: 8, right: 8, display: 'flex', gap: 6 }}>
+              <label className="dash-btn dash-btn-outline dash-btn-sm" style={{ margin: 0, background: 'rgba(255,255,255,0.9)', fontSize: 11 }}>
+                {coverLoading ? 'Uploading...' : 'Upload cover'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={coverLoading} onChange={(e) => handleCoverUpload(e.target.files?.[0])} />
+              </label>
+              {coverUrl && (
+                <button className="dash-btn dash-btn-danger dash-btn-sm" onClick={handleCoverRemove} disabled={coverLoading} style={{ fontSize: 11 }}>
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
+        </DashboardCard>
+
+        {/* Profile Photo */}
+        <DashboardCard>
+          <SectionHeader label="PROFILE PHOTO" title="Profile picture" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 12 }}>
+            <div style={{ width: 80, height: 80, borderRadius: '50%', overflow: 'hidden', border: '2px solid var(--nf-border)', background: 'var(--nf-bg)', flexShrink: 0 }}>
+              {avatarUrl ? <img src={avatarUrl} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', fontSize: 32 }}>{displayName.charAt(0).toUpperCase()}</div>}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <label className="dash-btn dash-btn-outline dash-btn-sm" style={{ margin: 0 }}>
+                {photoLoading ? 'Uploading...' : 'Change photo'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={photoLoading} onChange={(e) => updatePhoto(e.target.files?.[0])} />
+              </label>
+              {avatarUrl && (
+                <button className="dash-btn dash-btn-danger dash-btn-sm" onClick={removePhoto} disabled={photoLoading}>
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
+        </DashboardCard>
+
+        {/* Portfolio */}
+        <SectionHeader label="PORTFOLIO" title="Work samples" />
+        <DashboardCard>
+          <PortfolioEditor
+            samples={portfolioSamples}
+            onUpload={handlePortfolioUpload}
+            onUpdate={handlePortfolioUpdate}
+            onDelete={handlePortfolioDelete}
+            onReorder={handlePortfolioReorder}
+            uploading={portfolioUploading}
+          />
+          {portfolioLoading && <LoadingState text="Loading portfolio..." />}
+        </DashboardCard>
+
         {loading ? (
           <LoadingState text="Loading provider profile..." />
         ) : editing ? (
